@@ -10,21 +10,21 @@ Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) lo
 
 ## Where we are
 - Done:
-  - `T-001`–`T-004b`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` (`RapidOCRBackend`, `TesseractBackend`), rotated-polygon preservation & virtual-upright deskewing in `line_builder.py`.
-  - `T-005`: Implemented `detectors/checksums.py` (Verhoeff, Luhn, IIN/BIN prefixes, `try_normalize_digits` with `0.80` ratio guard, `shannon_entropy`) and `detectors/patterns.py` (`detect_rule_pii` for API keys/tokens, Aadhaar, payment cards, PAN, emails, phones, and high-entropy secrets, with `R1`–`R7` loopholes verified in `tests/test_detectors_rules.py`; `25/25` tests passing).
+  - `T-001`–`T-005`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` + rotated virtual-upright deskewing, deterministic rules/checksums/typo tolerance.
+  - `T-006`: Extracted shared `VirtualRect`/`to_virtual_rect`/`group_words_by_orientation` (`ocr/line_builder.py`) and `merge_word_geometry` (`detectors/base.py`), implemented `detect_label_neighbors` (`detectors/label_neighbor.py`) handling inline right, stacked below, glued `Label:Secret`, multi-word labels (`API Key:`), UI prose/action/placeholder exclusions, next-label blocking, and rotated `45°`/`180°` forms (`29/29` tests passing).
 - In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-006 Spatial Label-Neighbor secret detector (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
+T-007a Colab `LayoutLMv3` fine-tuning & synthetic UI corpus generator (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
 
 ## Files touched last session
-- `src/pii_redactor/detectors/__init__.py`, `src/pii_redactor/detectors/checksums.py`, `src/pii_redactor/detectors/patterns.py`, `tests/test_detectors_rules.py`
+- `src/pii_redactor/ocr/line_builder.py`, `src/pii_redactor/detectors/__init__.py`, `src/pii_redactor/detectors/base.py`, `src/pii_redactor/detectors/patterns.py`, `src/pii_redactor/detectors/label_neighbor.py`, `tests/test_label_neighbor.py`
 - `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
 
 ## Gotchas / things to remember
-- `try_normalize_digits` uses `min_digit_ratio=0.80` for 12–19 digit IDs (so 3 typos in 12 chars like `"BOI123456789"` are rejected) and `0.75` for the 4-digit PAN block (max 1 typo).
-- Remember for `T-006` (`Label-Neighbor`): support **rotated/angled layouts** (`polygon` / virtual-upright orientation) so `"Password: Secret"` at `45°`/`60°`/`180°` still finds right/below neighbors accurately!
+- `detect_label_neighbors` relies on `all_label_uids` boundary checking before accepting a right/below candidate so an empty `Password:` box next to `CVV: 482` stops at `CVV:` instead of stealing `482`.
+- Next is `T-007a` (Colab `LayoutLMv3` fine-tuning script + disjoint synthetic corpus generator) — ensure strict train/val vs. `T-011` holdout pool separation!
 
 ## Open questions for me
-- Ready to begin the **pair programming loophole hunt for `T-006`** (`detectors/label_neighbor.py`) when you are.
+- Ready to begin the **pair programming loophole hunt for `T-007a`** (`training/generate_layout_corpus.py` & `training/colab_finetune_layoutlmv3.py`) when you are.

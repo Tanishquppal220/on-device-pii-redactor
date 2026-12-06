@@ -14,7 +14,7 @@ _DEFAULT_ANGLE_BUCKET_TOL_RAD = math.radians(15.0)
 
 
 @dataclass(frozen=True, slots=True)
-class _VirtualRect:
+class VirtualRect:
     """Axis-aligned rectangle in a rotated virtual-upright coordinate frame."""
 
     x: float
@@ -29,6 +29,14 @@ class _VirtualRect:
     @property
     def y2(self) -> float:
         return self.y + self.height
+
+    @property
+    def cx(self) -> float:
+        return self.x + self.width / 2.0
+
+    @property
+    def cy(self) -> float:
+        return self.y + self.height / 2.0
 
 
 def _word_angle_and_weight(word: WordBox) -> tuple[float, float]:
@@ -69,11 +77,11 @@ def estimate_dominant_angle(words: Sequence[WordBox]) -> float:
     return math.degrees(_circular_mean(weighted))
 
 
-def _to_virtual_rect(word: WordBox, theta: float) -> _VirtualRect:
+def to_virtual_rect(word: WordBox, theta: float) -> VirtualRect:
     """Project a WordBox (polygon preferred) into a frame rotated by -theta."""
     if theta == 0.0:
         b = word.box
-        return _VirtualRect(
+        return VirtualRect(
             x=float(b.x), y=float(b.y), width=float(b.width), height=float(b.height)
         )
 
@@ -93,7 +101,7 @@ def _to_virtual_rect(word: WordBox, theta: float) -> _VirtualRect:
     ys = [-px * sin_t + py * cos_t for px, py in pts]
     min_x, max_x = min(xs), max(xs)
     min_y, max_y = min(ys), max(ys)
-    return _VirtualRect(
+    return VirtualRect(
         x=min_x,
         y=min_y,
         width=max(1.0, max_x - min_x),
@@ -101,7 +109,38 @@ def _to_virtual_rect(word: WordBox, theta: float) -> _VirtualRect:
     )
 
 
-def _vertical_overlap_ratio(a: _VirtualRect, b: _VirtualRect) -> float:
+def group_words_by_orientation(
+    words: Sequence[WordBox],
+    *,
+    angle_bucket_tolerance_deg: float = 15.0,
+) -> list[tuple[float, list[WordBox]]]:
+    """Partition words into orientation buckets and return (mean_theta_rad, bucket_words)."""
+    if not words:
+        return []
+    tol_rad = (
+        math.radians(angle_bucket_tolerance_deg)
+        if angle_bucket_tolerance_deg > 0
+        else _DEFAULT_ANGLE_BUCKET_TOL_RAD
+    )
+    buckets: list[tuple[list[WordBox], list[tuple[float, float]]]] = []
+    bucket_means: list[float] = []
+    for word in words:
+        angle, weight = _word_angle_and_weight(word)
+        placed = False
+        for idx, mean_ang in enumerate(bucket_means):
+            if _circular_angle_diff(angle, mean_ang) <= tol_rad:
+                buckets[idx][0].append(word)
+                buckets[idx][1].append((angle, weight))
+                bucket_means[idx] = _circular_mean(buckets[idx][1])
+                placed = True
+                break
+        if not placed:
+            buckets.append(([word], [(angle, weight)]))
+            bucket_means.append(angle)
+    return [(theta, b_words) for (b_words, _), theta in zip(buckets, bucket_means, strict=True)]
+
+
+def _vertical_overlap_ratio(a: VirtualRect, b: VirtualRect) -> float:
     """Return vertical overlap divided by the shorter virtual rect height."""
     top = max(a.y, b.y)
     bottom = min(a.y2, b.y2)
@@ -111,12 +150,12 @@ def _vertical_overlap_ratio(a: _VirtualRect, b: _VirtualRect) -> float:
     return (bottom - top) / min_h if min_h > 0.0 else 0.0
 
 
-def _union_virtual_rects(rects: Sequence[_VirtualRect]) -> _VirtualRect:
+def _union_virtual_rects(rects: Sequence[VirtualRect]) -> VirtualRect:
     x1 = min(r.x for r in rects)
     y1 = min(r.y for r in rects)
     x2 = max(r.x2 for r in rects)
     y2 = max(r.y2 for r in rects)
-    return _VirtualRect(x=x1, y=y1, width=x2 - x1, height=y2 - y1)
+    return VirtualRect(x=x1, y=y1, width=x2 - x1, height=y2 - y1)
 
 
 def _union_boxes(boxes: Sequence[BoundingBox]) -> BoundingBox:
@@ -160,11 +199,11 @@ def _cluster_orientation_bucket(
     min_column_gap_px: float,
 ) -> list[tuple[float, float, TextLine]]:
     """Cluster words sharing orientation `theta` into TextLines in virtual upright space."""
-    items = [(word, _to_virtual_rect(word, theta)) for word in bucket_words]
+    items = [(word, to_virtual_rect(word, theta)) for word in bucket_words]
     items.sort(key=lambda pair: (pair[1].y + pair[1].height / 2.0, pair[1].x))
 
-    rows: list[list[tuple[WordBox, _VirtualRect]]] = []
-    row_reps: list[_VirtualRect] = []
+    rows: list[list[tuple[WordBox, VirtualRect]]] = []
+    row_reps: list[VirtualRect] = []
     for word, vrect in items:
         best_row_idx: int | None = None
         best_overlap = 0.0
@@ -187,7 +226,7 @@ def _cluster_orientation_bucket(
         median_h = median(r.height for _, r in row_sorted)
         gap_limit = max(min_column_gap_px, max_column_gap_ratio * median_h)
 
-        current_segment: list[tuple[WordBox, _VirtualRect]] = [row_sorted[0]]
+        current_segment: list[tuple[WordBox, VirtualRect]] = [row_sorted[0]]
         for pair in row_sorted[1:]:
             prev_rect = current_segment[-1][1]
             horizontal_gap = pair[1].x - prev_rect.x2
@@ -220,31 +259,10 @@ def build_lines(
     if not words:
         return []
 
-    tol_rad = (
-        math.radians(angle_bucket_tolerance_deg)
-        if angle_bucket_tolerance_deg > 0
-        else _DEFAULT_ANGLE_BUCKET_TOL_RAD
-    )
-
-    # Partition words into orientation buckets so upright & tilted blocks don't scramble.
-    buckets: list[tuple[list[WordBox], list[tuple[float, float]]]] = []
-    bucket_means: list[float] = []
-    for word in words:
-        angle, weight = _word_angle_and_weight(word)
-        placed = False
-        for idx, mean_ang in enumerate(bucket_means):
-            if _circular_angle_diff(angle, mean_ang) <= tol_rad:
-                buckets[idx][0].append(word)
-                buckets[idx][1].append((angle, weight))
-                bucket_means[idx] = _circular_mean(buckets[idx][1])
-                placed = True
-                break
-        if not placed:
-            buckets.append(([word], [(angle, weight)]))
-            bucket_means.append(angle)
-
     all_lines: list[tuple[float, float, TextLine]] = []
-    for (bucket_words, _), theta in zip(buckets, bucket_means, strict=True):
+    for theta, bucket_words in group_words_by_orientation(
+        words, angle_bucket_tolerance_deg=angle_bucket_tolerance_deg
+    ):
         all_lines.extend(
             _cluster_orientation_bucket(
                 bucket_words=bucket_words,
