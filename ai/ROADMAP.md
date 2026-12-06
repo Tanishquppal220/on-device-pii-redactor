@@ -12,16 +12,12 @@
 ```
 
 ## Now
-- [ ] T-004 Pluggable `OCRBackend` & line reconstruction
-  - Goal: Define `OCRBackend` protocol (`RapidOCRBackend`, `TesseractBackend`) and horizontal line grouping with character-offset-to-`WordBox` mapping.
-  - Files likely touched: `src/pii_redactor/ocr/base.py`, `src/pii_redactor/ocr/rapidocr_backend.py`, `src/pii_redactor/ocr/tesseract_backend.py`, `src/pii_redactor/ocr/line_builder.py`, `tests/test_line_builder.py`
-  - Done when: Spaced strings like `2341 5678 9012` reconstruct into one line and slice cleanly back to constituent `WordBox` items.
-
-## Next
 - [ ] T-005 Deterministic rules, checksums & OCR typo tolerance
   - Goal: Implement Verhoeff (Aadhaar), Luhn (cards), PAN/Email/Phone/API-key regexes, Shannon entropy, and `O→0`/`I/l→1`/`S→5` normalization on temporary copies.
   - Files likely touched: `src/pii_redactor/detectors/checksums.py`, `src/pii_redactor/detectors/patterns.py`, `tests/test_detectors_rules.py`
   - Done when: Valid/typo-perturbed synthetic IDs pass and random 12–16 digit order IDs are rejected.
+
+## Next
 - [ ] T-006 Spatial Label-Neighbor secret detector
   - Goal: Flag value boxes directly to the right of or below trigger labels (`Password`, `PIN`, `CVV`, `OTP`, `API Key`, `Secret`).
   - Files likely touched: `src/pii_redactor/detectors/label_neighbor.py`, `tests/test_label_neighbor.py`
@@ -58,3 +54,4 @@
 - [x] T-001 Define project purpose, constraints, architecture, and data flow
 - [x] T-002 Select tech stack, approve dependencies, and initialize Python 3.12 skeleton (`uv`)
 - [x] T-003 Core data models & image preprocessor (`models.py`, `prep.py`, `test_prep.py`)
+- [x] T-004 Pluggable `OCRBackend` (`RapidOCRBackend`, `TesseractBackend`) & `line_builder.py` (`test_line_builder.py`)
