@@ -10,22 +10,23 @@ Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) lo
 
 ## Where we are
 - Done:
-  - `T-001`–`T-006`: Core pipeline layers `prep.py`, `ocr/` (with rotated polygon + virtual deskewing), `detectors/checksums.py`, `detectors/patterns.py`, and `detectors/label_neighbor.py`.
-  - `T-007a`: Built `training/generate_layout_corpus.py` (disjoint Indian/dark-mode/skewed UI corpus), `training/hf_dataset_adapter.py` (`ai4privacy/pii-masking-300k` span renderer + `WebPII`/visual HF mapper), `training/colab_finetune_layoutlmv3.py` (Colab GPU fine-tuning + Before/After `seqeval` F1 + ONNX opset 17 export + INT8 quantization + parity check + `pii_ner_onnx.zip`), `training/README.md`, and `tests/test_training_corpus.py` (`33/33` tests passing).
+  - `T-001`–`T-007a`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` + rotated deskewing, deterministic rules/checksums, spatial Label-Neighbor, Colab `LayoutLMv3` training & hybrid corpus.
+  - `T-007b`: Approved `onnxruntime` & `tokenizers` in `ai/DEPENDENCIES.md` & `pyproject.toml`, implemented `LayoutLMv3Detector` (`detectors/multimodal.py` with `512`-token chunking, subword `word_ids` mapping, rotated-image upright projection, and `ModelNotFoundError`), `NERBackend` + strictly offline `PresidioBaselineDetector` (`detectors/ner.py`), and `tests/test_multimodal.py` (`37/37` tests passing).
 - In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-007b Local multimodal `LayoutLMv3` ONNX & Presidio baseline detector (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code** (and confirm approving `tokenizers` + `onnxruntime` in `ai/DEPENDENCIES.md`).
+T-008 Local MediaPipe BlazeFace & QR code detector (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
 
 ## Files touched last session
-- `training/__init__.py`, `training/generate_layout_corpus.py`, `training/hf_dataset_adapter.py`, `training/colab_finetune_layoutlmv3.py`, `training/README.md`
-- `pyproject.toml`, `tests/test_training_corpus.py`
+- `ai/DEPENDENCIES.md`, `pyproject.toml`, `uv.lock`
+- `src/pii_redactor/detectors/__init__.py`, `src/pii_redactor/detectors/multimodal.py`, `src/pii_redactor/detectors/ner.py`, `tests/test_multimodal.py`
 - `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
 
 ## Gotchas / things to remember
-- Use `uv run --offline ...` (or `--no-sync`) in sandboxed runs after editing `pyproject.toml` so `uv` does not attempt PyPI DNS lookups.
-- The Colab script (`training/colab_finetune_layoutlmv3.py`) is ready to run on Colab GPU anytime to produce `models/pii_ner_onnx/`; `T-007b` can be tested locally with a synthetic tiny ONNX fixture while waiting for or plugging in the Colab-trained bundle.
+- `en_core_web_sm` is NOT installed locally; `PresidioBaselineDetector.is_available()` checks offline and raises `NERModelUnavailableError` without touching the network.
+- `LayoutLMv3Detector` expects `models/pii_ner_onnx/{model.int8.onnx, tokenizer.json, label_map.json}` once you run `training/colab_finetune_layoutlmv3.py` in Colab.
+- Next is `T-008`: check exact `mediapipe==1.3.0` FaceDetector API & local `.tflite` model handling before writing code.
 
 ## Open questions for me
-- Ready to begin the **pair programming loophole hunt for `T-007b`** (`detectors/multimodal.py` & `detectors/ner.py`, plus approving `tokenizers` & `onnxruntime` in `DEPENDENCIES.md`) when you are.
+- Ready to begin the **pair programming loophole hunt for `T-008`** (`detectors/faces.py` & `detectors/qr.py`) when you are.

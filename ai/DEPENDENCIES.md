@@ -16,6 +16,8 @@
 | `mediapipe` | `>=1.3,<2.0` | Local BlazeFace face detection | 2026-12-06 |
 | `pydantic` | `>=2.14,<3.0` | Typed models and secret-free `RedactionAuditLog` schema | 2026-12-06 |
 | `typer` | `>=0.29,<1.0` | CLI entrypoint (`pii-redact`) | 2026-12-06 |
+| `onnxruntime` | `>=1.32,<2.0` | Offline INT8 ONNX inference (`LayoutLMv3`) | 2026-12-06 |
+| `tokenizers` | `>=0.23,<1.0` | Fast Rust tokenizer for offline `LayoutLMv3` inference | 2026-12-06 |
 | `pytest` (dev) | `>=9.2,<10.0` | Unit, integration, and zero-leak verification tests | 2026-12-06 |
 | `ruff` (dev) | `>=0.17,<1.0` | Linter and formatter | 2026-12-06 |
 | `mypy` (dev) | `>=2.4,<3.0` | Static type checker | 2026-12-06 |
@@ -23,8 +25,6 @@
 ## Proposed (awaiting my approval)
 | Package | Why needed | Alternatives considered |
 |---|---|---|
-| `onnxruntime` | Direct declaration for `LayoutLMv3` INT8 ONNX inference in `T-007b` (already installed transitively via `rapidocr-onnxruntime`) | None |
-| `tokenizers` | Lightweight Rust fast tokenizer (~3 MB) for `LayoutLMv3` ONNX offline inference in `T-007b` (no PyTorch needed) | `transformers` (too heavy for runtime) |
 | `fastapi` + `uvicorn` | Optional local HTTP sidecar for AI browser agents (later phase) | CLI invocation (`pii-redact`) |
 
 ## Banned

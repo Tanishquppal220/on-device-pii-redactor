@@ -12,16 +12,12 @@
 ```
 
 ## Now
-- [ ] T-007b Local multimodal `LayoutLMv3` ONNX & Presidio baseline detector
-  - Goal: Integrate offline `onnxruntime` `LayoutLMv3` backend (image patches + normalized 2D boxes + tokens) with Presidio/spaCy as a selectable baseline for benchmarking.
-  - Files likely touched: `src/pii_redactor/detectors/multimodal.py`, `src/pii_redactor/detectors/ner.py`, `tests/test_multimodal.py`
-  - Done when: Local INT8 ONNX model (or mock/fixture ONNX test) runs offline and maps box/token predictions back to `WordBox` pixels.
-
-## Next
 - [ ] T-008 Local MediaPipe BlazeFace & QR code detector
   - Goal: Detect faces (BlazeFace) and QR codes (`cv2.QRCodeDetector`) in screenshots locally and return clamped pixel `BoundingBox` detections.
   - Files likely touched: `src/pii_redactor/detectors/faces.py`, `src/pii_redactor/detectors/qr.py`, `tests/test_faces_qr.py`
   - Done when: Synthetic/test face and QR images yield accurate clamped pixel boxes offline.
+
+## Next
 - [ ] T-009 Pixel masking & Zero-Leak Verification pass
   - Goal: Implement OpenCV padded black boxes, pixelate+Gaussian face blur, and a second-pass re-scan verifying zero readable leaks remain.
   - Files likely touched: `src/pii_redactor/masking.py`, `src/pii_redactor/verifier.py`, `tests/test_masking_verifier.py`
@@ -47,3 +43,4 @@
 - [x] T-005 Deterministic rules, checksums & OCR typo tolerance (`detectors/checksums.py`, `detectors/patterns.py`, `test_detectors_rules.py`, 25/25 tests)
 - [x] T-006 Spatial Label-Neighbor secret detector (`detectors/label_neighbor.py`, `detectors/base.py`, `test_label_neighbor.py`, 29/29 tests)
 - [x] T-007a Colab `LayoutLMv3` fine-tuning & hybrid HF/Indian UI corpus (`training/*`, `test_training_corpus.py`, 33/33 tests)
+- [x] T-007b Local multimodal `LayoutLMv3` ONNX & Presidio baseline (`detectors/multimodal.py`, `detectors/ner.py`, `test_multimodal.py`, 37/37 tests)

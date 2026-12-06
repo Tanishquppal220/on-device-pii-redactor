@@ -11,12 +11,32 @@ from pii_redactor.detectors.checksums import (
     verhoeff_validate,
 )
 from pii_redactor.detectors.label_neighbor import detect_label_neighbors
+from pii_redactor.detectors.multimodal import (
+    LayoutLMv3Config,
+    LayoutLMv3Detector,
+    ModelNotFoundError,
+    load_bundle_metrics,
+)
+from pii_redactor.detectors.ner import (
+    BaselineEntitySpan,
+    NERBackend,
+    NERModelUnavailableError,
+    PresidioBaselineDetector,
+)
 from pii_redactor.detectors.patterns import detect_rule_pii
 
 __all__ = [
+    "BaselineEntitySpan",
+    "LayoutLMv3Config",
+    "LayoutLMv3Detector",
+    "ModelNotFoundError",
+    "NERBackend",
+    "NERModelUnavailableError",
+    "PresidioBaselineDetector",
     "detect_label_neighbors",
     "detect_rule_pii",
     "is_valid_card_iin",
+    "load_bundle_metrics",
     "luhn_compute_check_digit",
     "luhn_validate",
     "normalize_ocr_digits",
