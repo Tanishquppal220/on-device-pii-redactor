@@ -13,3 +13,4 @@
 | 2026-12-06 | `09ff1f0` | T-006 | Added spatial `Label-Neighbor` detector (`L-N1`–`L-N5`), shared geometry/orientation helpers, `test_label_neighbor.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `0c4e24a` | T-007a | Added disjoint Indian/UI corpus, HF `ai4privacy`/`WebPII` adapters, Colab `LayoutLMv3` INT8 ONNX script | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `343360d` | T-007b | Approved `tokenizers`+`onnxruntime`; added `multimodal.py` (`LayoutLMv3` ONNX), `ner.py`, `test_multimodal.py` | Gemini 4 Hydrogen | yes |
+| 2026-12-06 | `dafeb91` | T-008 | Added BlazeFace Tasks API (`L-FQ1`–`L-FQ3`), Haar fallback, multi-QR detector, `test_faces_qr.py` | Gemini 4 Hydrogen | yes |
