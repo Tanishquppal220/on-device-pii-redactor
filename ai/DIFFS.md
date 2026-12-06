@@ -9,3 +9,4 @@
 | 2026-12-06 | `3255281` | T-003 | Added Pair Programming gate, Path 3 docs (`D-006`, `D-007`), `models.py`, `prep.py`, `test_prep.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `97ea0ed` | T-004 | Added pluggable `OCRBackend`, `RapidOCRBackend`, `TesseractBackend`, `line_builder.py`, `test_line_builder.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `15a7b84` | T-004b | Added oriented `polygon` preservation, `text_cls` 180° fix, virtual-upright `line_builder` (`D-008`) | Gemini 4 Hydrogen | yes |
+| 2026-12-06 | `efc9762` | T-005 | Added Verhoeff/Luhn checksums, typo normalizer, rule detectors (`R1`–`R7`), `test_detectors_rules.py` | Gemini 4 Hydrogen | yes |
