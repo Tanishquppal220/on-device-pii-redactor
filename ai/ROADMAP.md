@@ -12,16 +12,12 @@
 ```
 
 ## Now
-- [ ] T-007a Colab `LayoutLMv3` fine-tuning & synthetic UI corpus generator
-  - Goal: Build disjoint synthetic UI/KYC screenshot+OCR dataset generator (`training/`) and Google Colab script that fine-tunes `microsoft/layoutlmv3-base`, evaluates Before vs. After F1, and exports INT8 ONNX bundle (`models/pii_ner_onnx/`).
-  - Files likely touched: `training/generate_layout_corpus.py`, `training/colab_finetune_layoutlmv3.py`, `tests/test_training_corpus.py`
-  - Done when: Disjoint train/val/test corpus generates cleanly and Colab script produces verified `model.int8.onnx` + `metrics.json`.
-
-## Next
 - [ ] T-007b Local multimodal `LayoutLMv3` ONNX & Presidio baseline detector
   - Goal: Integrate offline `onnxruntime` `LayoutLMv3` backend (image patches + normalized 2D boxes + tokens) with Presidio/spaCy as a selectable baseline for benchmarking.
   - Files likely touched: `src/pii_redactor/detectors/multimodal.py`, `src/pii_redactor/detectors/ner.py`, `tests/test_multimodal.py`
   - Done when: Local INT8 ONNX model (or mock/fixture ONNX test) runs offline and maps box/token predictions back to `WordBox` pixels.
+
+## Next
 - [ ] T-008 Local MediaPipe BlazeFace & QR code detector
   - Goal: Detect faces (BlazeFace) and QR codes (`cv2.QRCodeDetector`) in screenshots locally and return clamped pixel `BoundingBox` detections.
   - Files likely touched: `src/pii_redactor/detectors/faces.py`, `src/pii_redactor/detectors/qr.py`, `tests/test_faces_qr.py`
@@ -50,3 +46,4 @@
 - [x] T-004b Rotated-polygon preservation & virtual-upright coordinate deskewing (`models.py`, `prep.py`, `ocr/*`, 19/19 tests)
 - [x] T-005 Deterministic rules, checksums & OCR typo tolerance (`detectors/checksums.py`, `detectors/patterns.py`, `test_detectors_rules.py`, 25/25 tests)
 - [x] T-006 Spatial Label-Neighbor secret detector (`detectors/label_neighbor.py`, `detectors/base.py`, `test_label_neighbor.py`, 29/29 tests)
+- [x] T-007a Colab `LayoutLMv3` fine-tuning & hybrid HF/Indian UI corpus (`training/*`, `test_training_corpus.py`, 33/33 tests)

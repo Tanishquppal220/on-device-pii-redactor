@@ -10,21 +10,22 @@ Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) lo
 
 ## Where we are
 - Done:
-  - `T-001`–`T-005`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` + rotated virtual-upright deskewing, deterministic rules/checksums/typo tolerance.
-  - `T-006`: Extracted shared `VirtualRect`/`to_virtual_rect`/`group_words_by_orientation` (`ocr/line_builder.py`) and `merge_word_geometry` (`detectors/base.py`), implemented `detect_label_neighbors` (`detectors/label_neighbor.py`) handling inline right, stacked below, glued `Label:Secret`, multi-word labels (`API Key:`), UI prose/action/placeholder exclusions, next-label blocking, and rotated `45°`/`180°` forms (`29/29` tests passing).
+  - `T-001`–`T-006`: Core pipeline layers `prep.py`, `ocr/` (with rotated polygon + virtual deskewing), `detectors/checksums.py`, `detectors/patterns.py`, and `detectors/label_neighbor.py`.
+  - `T-007a`: Built `training/generate_layout_corpus.py` (disjoint Indian/dark-mode/skewed UI corpus), `training/hf_dataset_adapter.py` (`ai4privacy/pii-masking-300k` span renderer + `WebPII`/visual HF mapper), `training/colab_finetune_layoutlmv3.py` (Colab GPU fine-tuning + Before/After `seqeval` F1 + ONNX opset 17 export + INT8 quantization + parity check + `pii_ner_onnx.zip`), `training/README.md`, and `tests/test_training_corpus.py` (`33/33` tests passing).
 - In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-007a Colab `LayoutLMv3` fine-tuning & synthetic UI corpus generator (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
+T-007b Local multimodal `LayoutLMv3` ONNX & Presidio baseline detector (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code** (and confirm approving `tokenizers` + `onnxruntime` in `ai/DEPENDENCIES.md`).
 
 ## Files touched last session
-- `src/pii_redactor/ocr/line_builder.py`, `src/pii_redactor/detectors/__init__.py`, `src/pii_redactor/detectors/base.py`, `src/pii_redactor/detectors/patterns.py`, `src/pii_redactor/detectors/label_neighbor.py`, `tests/test_label_neighbor.py`
+- `training/__init__.py`, `training/generate_layout_corpus.py`, `training/hf_dataset_adapter.py`, `training/colab_finetune_layoutlmv3.py`, `training/README.md`
+- `pyproject.toml`, `tests/test_training_corpus.py`
 - `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
 
 ## Gotchas / things to remember
-- `detect_label_neighbors` relies on `all_label_uids` boundary checking before accepting a right/below candidate so an empty `Password:` box next to `CVV: 482` stops at `CVV:` instead of stealing `482`.
-- Next is `T-007a` (Colab `LayoutLMv3` fine-tuning script + disjoint synthetic corpus generator) — ensure strict train/val vs. `T-011` holdout pool separation!
+- Use `uv run --offline ...` (or `--no-sync`) in sandboxed runs after editing `pyproject.toml` so `uv` does not attempt PyPI DNS lookups.
+- The Colab script (`training/colab_finetune_layoutlmv3.py`) is ready to run on Colab GPU anytime to produce `models/pii_ner_onnx/`; `T-007b` can be tested locally with a synthetic tiny ONNX fixture while waiting for or plugging in the Colab-trained bundle.
 
 ## Open questions for me
-- Ready to begin the **pair programming loophole hunt for `T-007a`** (`training/generate_layout_corpus.py` & `training/colab_finetune_layoutlmv3.py`) when you are.
+- Ready to begin the **pair programming loophole hunt for `T-007b`** (`detectors/multimodal.py` & `detectors/ner.py`, plus approving `tokenizers` & `onnxruntime` in `DEPENDENCIES.md`) when you are.
