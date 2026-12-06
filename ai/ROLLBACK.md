@@ -51,3 +51,4 @@ git restore --source=<hash> -- <file>
 | 2026-12-06 | `97ea0ed` | T-004 pluggable `OCRBackend` (`RapidOCR`, `Tesseract`) & `line_builder.py` (15/15 passing) |
 | 2026-12-06 | `15a7b84` | T-004b rotated-polygon preservation & virtual-upright deskewing (`19/19` passing) |
 | 2026-12-06 | `efc9762` | T-005 deterministic checksums, typo tolerance, and rule detectors (`25/25` passing) |
+| 2026-12-06 | `09ff1f0` | T-006 spatial Label-Neighbor detector (`29/29` passing) |
