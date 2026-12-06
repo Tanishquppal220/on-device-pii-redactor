@@ -53,3 +53,4 @@ git restore --source=<hash> -- <file>
 | 2026-12-06 | `efc9762` | T-005 deterministic checksums, typo tolerance, and rule detectors (`25/25` passing) |
 | 2026-12-06 | `09ff1f0` | T-006 spatial Label-Neighbor detector (`29/29` passing) |
 | 2026-12-06 | `0c4e24a` | T-007a Colab `LayoutLMv3` training & hybrid HF/synthetic corpus (`33/33` passing) |
+| 2026-12-06 | `343360d` | T-007b offline `LayoutLMv3` ONNX & Presidio baseline (`37/37` passing) |
