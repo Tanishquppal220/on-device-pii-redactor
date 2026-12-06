@@ -10,23 +10,21 @@ Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) lo
 
 ## Where we are
 - Done:
-  - `T-001`–`T-007a`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` + rotated deskewing, deterministic rules/checksums, spatial Label-Neighbor, Colab `LayoutLMv3` training & hybrid corpus.
-  - `T-007b`: Approved `onnxruntime` & `tokenizers` in `ai/DEPENDENCIES.md` & `pyproject.toml`, implemented `LayoutLMv3Detector` (`detectors/multimodal.py` with `512`-token chunking, subword `word_ids` mapping, rotated-image upright projection, and `ModelNotFoundError`), `NERBackend` + strictly offline `PresidioBaselineDetector` (`detectors/ner.py`), and `tests/test_multimodal.py` (`37/37` tests passing).
+  - `T-001`–`T-007b`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` + rotated deskewing, deterministic rules/checksums, spatial Label-Neighbor, Colab `LayoutLMv3` script + hybrid corpus, offline `LayoutLMv3Detector` + `PresidioBaselineDetector`.
+  - `T-008`: Implemented `BlazeFaceDetector` (MediaPipe Tasks API `mp.tasks.vision.FaceDetector` with inverse-affine rotation mapping for tilted photos `L-FQ2`), `HaarCascadeFaceDetector` zero-download fallback (`L-FQ1`), `AdaptiveFaceDetector`, `detect_qr_codes` (`cv2.QRCodeDetector.detectMulti` + dark-mode inverted pass `L-FQ3`), and `tests/test_faces_qr.py` (`41/41` tests passing).
 - In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-008 Local MediaPipe BlazeFace & QR code detector (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
+T-009 Pixel masking & Zero-Leak Verification pass (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
 
 ## Files touched last session
-- `ai/DEPENDENCIES.md`, `pyproject.toml`, `uv.lock`
-- `src/pii_redactor/detectors/__init__.py`, `src/pii_redactor/detectors/multimodal.py`, `src/pii_redactor/detectors/ner.py`, `tests/test_multimodal.py`
+- `src/pii_redactor/detectors/__init__.py`, `src/pii_redactor/detectors/faces.py`, `src/pii_redactor/detectors/qr.py`, `tests/test_faces_qr.py`
 - `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
 
 ## Gotchas / things to remember
-- `en_core_web_sm` is NOT installed locally; `PresidioBaselineDetector.is_available()` checks offline and raises `NERModelUnavailableError` without touching the network.
-- `LayoutLMv3Detector` expects `models/pii_ner_onnx/{model.int8.onnx, tokenizer.json, label_map.json}` once you run `training/colab_finetune_layoutlmv3.py` in Colab.
-- Next is `T-008`: check exact `mediapipe==1.3.0` FaceDetector API & local `.tflite` model handling before writing code.
+- `mediapipe==1.3.0` removed `mp.solutions` and does not bundle `.tflite` files; `AdaptiveFaceDetector` uses `models/blaze_face_short_range.tflite` when present locally and falls back cleanly to OpenCV's bundled Haar cascade (`haarcascade_frontalface_default.xml`) without network calls.
+- Next is `T-009` (`masking.py` + `verifier.py`): use `cv2.fillPoly` when `detection.polygon` is present (so tilted 45°/60° text and QRs mask tightly!), pixelation + Gaussian blur for `FACE`, and fail loudly on any residual readable leak!
 
 ## Open questions for me
-- Ready to begin the **pair programming loophole hunt for `T-008`** (`detectors/faces.py` & `detectors/qr.py`) when you are.
+- Ready to begin the **pair programming loophole hunt for `T-009`** (`masking.py` & `verifier.py`) when you are.

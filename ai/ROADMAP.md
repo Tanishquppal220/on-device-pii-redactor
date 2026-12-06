@@ -12,16 +12,12 @@
 ```
 
 ## Now
-- [ ] T-008 Local MediaPipe BlazeFace & QR code detector
-  - Goal: Detect faces (BlazeFace) and QR codes (`cv2.QRCodeDetector`) in screenshots locally and return clamped pixel `BoundingBox` detections.
-  - Files likely touched: `src/pii_redactor/detectors/faces.py`, `src/pii_redactor/detectors/qr.py`, `tests/test_faces_qr.py`
-  - Done when: Synthetic/test face and QR images yield accurate clamped pixel boxes offline.
-
-## Next
 - [ ] T-009 Pixel masking & Zero-Leak Verification pass
   - Goal: Implement OpenCV padded black boxes, pixelate+Gaussian face blur, and a second-pass re-scan verifying zero readable leaks remain.
   - Files likely touched: `src/pii_redactor/masking.py`, `src/pii_redactor/verifier.py`, `tests/test_masking_verifier.py`
   - Done when: Redacted images pass zero-leak re-scan and intentional unmasked text triggers verification failure.
+
+## Next
 - [ ] T-010 End-to-end pipeline & `pii-redact` CLI
   - Goal: Wire all 4 layers into `pipeline.py` and `cli.py` outputting sanitized PNG/JPG plus secret-free `RedactionAuditLog` JSON.
   - Files likely touched: `src/pii_redactor/pipeline.py`, `src/pii_redactor/cli.py`, `tests/test_pipeline_e2e.py`
@@ -44,3 +40,4 @@
 - [x] T-006 Spatial Label-Neighbor secret detector (`detectors/label_neighbor.py`, `detectors/base.py`, `test_label_neighbor.py`, 29/29 tests)
 - [x] T-007a Colab `LayoutLMv3` fine-tuning & hybrid HF/Indian UI corpus (`training/*`, `test_training_corpus.py`, 33/33 tests)
 - [x] T-007b Local multimodal `LayoutLMv3` ONNX & Presidio baseline (`detectors/multimodal.py`, `detectors/ner.py`, `test_multimodal.py`, 37/37 tests)
+- [x] T-008 Local MediaPipe BlazeFace & QR code detector (`detectors/faces.py`, `detectors/qr.py`, `test_faces_qr.py`, 41/41 tests)

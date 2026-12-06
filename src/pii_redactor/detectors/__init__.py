@@ -10,6 +10,13 @@ from pii_redactor.detectors.checksums import (
     verhoeff_compute_check_digit,
     verhoeff_validate,
 )
+from pii_redactor.detectors.faces import (
+    AdaptiveFaceDetector,
+    BlazeFaceDetector,
+    FaceBackend,
+    FaceModelNotFoundError,
+    HaarCascadeFaceDetector,
+)
 from pii_redactor.detectors.label_neighbor import detect_label_neighbors
 from pii_redactor.detectors.multimodal import (
     LayoutLMv3Config,
@@ -24,9 +31,15 @@ from pii_redactor.detectors.ner import (
     PresidioBaselineDetector,
 )
 from pii_redactor.detectors.patterns import detect_rule_pii
+from pii_redactor.detectors.qr import detect_qr_codes
 
 __all__ = [
+    "AdaptiveFaceDetector",
     "BaselineEntitySpan",
+    "BlazeFaceDetector",
+    "FaceBackend",
+    "FaceModelNotFoundError",
+    "HaarCascadeFaceDetector",
     "LayoutLMv3Config",
     "LayoutLMv3Detector",
     "ModelNotFoundError",
@@ -34,6 +47,7 @@ __all__ = [
     "NERModelUnavailableError",
     "PresidioBaselineDetector",
     "detect_label_neighbors",
+    "detect_qr_codes",
     "detect_rule_pii",
     "is_valid_card_iin",
     "load_bundle_metrics",

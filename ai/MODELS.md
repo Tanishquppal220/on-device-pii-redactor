@@ -14,6 +14,7 @@
 | 2026-12-06 | Spatial Label-Neighbor (`T-006`) | Gemini 4 Hydrogen | | Implemented `label_neighbor.py`, `detectors/base.py`, `test_label_neighbor.py` (`29/29` passed) |
 | 2026-12-06 | Colab `LayoutLMv3` corpus & script (`T-007a`) | Gemini 4 Hydrogen | | Built `training/*` (disjoint synthetic + HF adapters + ONNX INT8 export), `33/33` passed |
 | 2026-12-06 | Multimodal `LayoutLMv3` & Presidio (`T-007b`) | Gemini 4 Hydrogen | | Implemented `multimodal.py`, `ner.py`, `test_multimodal.py` (`37/37` passed) |
+| 2026-12-06 | BlazeFace & Multi-QR (`T-008`) | Gemini 4 Hydrogen | | Implemented `faces.py`, `qr.py`, `test_faces_qr.py` (`41/41` passed) |
 
 ## Model quirks learned
 -
