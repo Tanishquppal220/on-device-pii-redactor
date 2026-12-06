@@ -47,3 +47,4 @@ git restore --source=<hash> -- <file>
 |---|---|---|
 | 2026-12-06 | `3eb1d5e` | scaffold |
 | 2026-12-06 | `b16c3b8` | T-001, T-002 spec + Python 3.12 skeleton (`ruff`, `mypy`, `pytest` passing) |
+| 2026-12-06 | `3255281` | T-003 models & image prep + Pair gate (`ruff`, `mypy`, `pytest` 8/8 passing) |
