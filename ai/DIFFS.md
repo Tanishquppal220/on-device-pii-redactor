@@ -11,3 +11,4 @@
 | 2026-12-06 | `15a7b84` | T-004b | Added oriented `polygon` preservation, `text_cls` 180° fix, virtual-upright `line_builder` (`D-008`) | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `efc9762` | T-005 | Added Verhoeff/Luhn checksums, typo normalizer, rule detectors (`R1`–`R7`), `test_detectors_rules.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `09ff1f0` | T-006 | Added spatial `Label-Neighbor` detector (`L-N1`–`L-N5`), shared geometry/orientation helpers, `test_label_neighbor.py` | Gemini 4 Hydrogen | yes |
+| 2026-12-06 | `0c4e24a` | T-007a | Added disjoint Indian/UI corpus, HF `ai4privacy`/`WebPII` adapters, Colab `LayoutLMv3` INT8 ONNX script | Gemini 4 Hydrogen | yes |
