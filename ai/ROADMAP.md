@@ -12,16 +12,12 @@
 ```
 
 ## Now
-- [ ] T-005 Deterministic rules, checksums & OCR typo tolerance
-  - Goal: Implement Verhoeff (Aadhaar), Luhn (cards), PAN/Email/Phone/API-key regexes, Shannon entropy, and `O→0`/`I/l→1`/`S→5` normalization on temporary copies.
-  - Files likely touched: `src/pii_redactor/detectors/checksums.py`, `src/pii_redactor/detectors/patterns.py`, `tests/test_detectors_rules.py`
-  - Done when: Valid/typo-perturbed synthetic IDs pass and random 12–16 digit order IDs are rejected.
-
-## Next
 - [ ] T-006 Spatial Label-Neighbor secret detector
   - Goal: Flag value boxes directly to the right of or below trigger labels (`Password`, `PIN`, `CVV`, `OTP`, `API Key`, `Secret`).
   - Files likely touched: `src/pii_redactor/detectors/label_neighbor.py`, `tests/test_label_neighbor.py`
   - Done when: Both inline (`Password: abc`) and stacked form layouts are flagged without redacting the label itself.
+
+## Next
 - [ ] T-007a Colab `LayoutLMv3` fine-tuning & synthetic UI corpus generator
   - Goal: Build disjoint synthetic UI/KYC screenshot+OCR dataset generator (`training/`) and Google Colab script that fine-tunes `microsoft/layoutlmv3-base`, evaluates Before vs. After F1, and exports INT8 ONNX bundle (`models/pii_ner_onnx/`).
   - Files likely touched: `training/generate_layout_corpus.py`, `training/colab_finetune_layoutlmv3.py`, `tests/test_training_corpus.py`
@@ -56,3 +52,4 @@
 - [x] T-003 Core data models & image preprocessor (`models.py`, `prep.py`, `test_prep.py`)
 - [x] T-004 Pluggable `OCRBackend` (`RapidOCRBackend`, `TesseractBackend`) & `line_builder.py` (`test_line_builder.py`)
 - [x] T-004b Rotated-polygon preservation & virtual-upright coordinate deskewing (`models.py`, `prep.py`, `ocr/*`, 19/19 tests)
+- [x] T-005 Deterministic rules, checksums & OCR typo tolerance (`detectors/checksums.py`, `detectors/patterns.py`, `test_detectors_rules.py`, 25/25 tests)

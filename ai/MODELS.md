@@ -10,6 +10,7 @@
 | 2026-12-06 | Core models & image prep (`T-003`) | Gemini 4 Hydrogen | | Implemented `models.py`, `prep.py`, `test_prep.py` (8 passed, strict `mypy` & `ruff` clean) |
 | 2026-12-06 | Pluggable OCR & line builder (`T-004`) | Gemini 4 Hydrogen | | Implemented `ocr/*` (`RapidOCRBackend`, `TesseractBackend`, `line_builder.py`), 15/15 passed |
 | 2026-12-06 | Rotated polygon & deskew (`T-004b`) | Gemini 4 Hydrogen | | Added oriented polygons, `text_cls` 180-deg fix, virtual-upright `line_builder` (19/19 passed) |
+| 2026-12-06 | Deterministic rules & checksums (`T-005`) | Gemini 4 Hydrogen | | Implemented `checksums.py`, `patterns.py`, `test_detectors_rules.py` (`25/25` passed) |
 
 ## Model quirks learned
 -

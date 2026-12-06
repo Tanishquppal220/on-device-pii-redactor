@@ -10,23 +10,21 @@ Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) lo
 
 ## Where we are
 - Done:
-  - `T-001`–`T-004`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` (`RapidOCRBackend`, `TesseractBackend`), `line_builder.py`.
-  - `T-004b`: Preserved oriented 4-point `polygon` on `WordBox`/`Detection`, added `PreparedImage.map_polygon_to_original`, added `RapidOCR` `text_cls` batch orientation check (fixing reversed `char_polygons` on 90°/135°/180° upside-down crops), and added virtual-upright coordinate deskewing in `line_builder.py` (`19/19` tests passing across 45°, 60°, 180°, and mixed-angle layouts).
+  - `T-001`–`T-004b`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` (`RapidOCRBackend`, `TesseractBackend`), rotated-polygon preservation & virtual-upright deskewing in `line_builder.py`.
+  - `T-005`: Implemented `detectors/checksums.py` (Verhoeff, Luhn, IIN/BIN prefixes, `try_normalize_digits` with `0.80` ratio guard, `shannon_entropy`) and `detectors/patterns.py` (`detect_rule_pii` for API keys/tokens, Aadhaar, payment cards, PAN, emails, phones, and high-entropy secrets, with `R1`–`R7` loopholes verified in `tests/test_detectors_rules.py`; `25/25` tests passing).
 - In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-005 Deterministic rules, checksums & OCR typo tolerance (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
+T-006 Spatial Label-Neighbor secret detector (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
 
 ## Files touched last session
-- `src/pii_redactor/models.py`, `src/pii_redactor/prep.py`, `src/pii_redactor/ocr/__init__.py`, `src/pii_redactor/ocr/base.py`, `src/pii_redactor/ocr/rapidocr_backend.py`, `src/pii_redactor/ocr/line_builder.py`
-- `tests/test_prep.py`, `tests/test_line_builder.py`
-- `ai/DECISIONS.md`, `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
+- `src/pii_redactor/detectors/__init__.py`, `src/pii_redactor/detectors/checksums.py`, `src/pii_redactor/detectors/patterns.py`, `tests/test_detectors_rules.py`
+- `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
 
 ## Gotchas / things to remember
-- `RapidOCR` returns `char_polygons` in reversed order when `text_cls` flags a crop as `"180"` (e.g., at 90°, 135°, 180° rotations); `RapidOCRBackend` already detects this via batch `text_cls` and un-reverses `char_polygons` before slicing words.
-- `TesseractBackend` (`--psm 6`) is suitable for roughly upright screenshots (`<= ~10°` skew); use `RapidOCRBackend` for arbitrary phone-photo angles (`45°`, `60°`, `90°`, `180°`, `270°`).
-- For `T-006` (`Label-Neighbor`), `T-007b` (`LayoutLMv3`), and `T-008` (`BlazeFace`), remember to support rotated geometry / `estimate_dominant_angle`!
+- `try_normalize_digits` uses `min_digit_ratio=0.80` for 12–19 digit IDs (so 3 typos in 12 chars like `"BOI123456789"` are rejected) and `0.75` for the 4-digit PAN block (max 1 typo).
+- Remember for `T-006` (`Label-Neighbor`): support **rotated/angled layouts** (`polygon` / virtual-upright orientation) so `"Password: Secret"` at `45°`/`60°`/`180°` still finds right/below neighbors accurately!
 
 ## Open questions for me
-- Ready to begin the **pair programming loophole hunt for `T-005`** (`checksums.py` & `patterns.py`) when you are.
+- Ready to begin the **pair programming loophole hunt for `T-006`** (`detectors/label_neighbor.py`) when you are.
