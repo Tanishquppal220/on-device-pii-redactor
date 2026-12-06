@@ -1,0 +1,48 @@
+# ROLLBACK — on-device-pii-redactor
+
+> **What this is:** Ready-to-paste git recipes for when an AI refactor goes sideways. Read it BEFORE you need it.
+> **Habit:** commit (or stash) before every AI task so there is always a clean point to return to.
+
+## Before every task
+```bash
+git status            # must be clean
+git switch -c ai/<task-id>   # work on a branch
+```
+
+## Undo uncommitted changes
+```bash
+git restore <file>            # one file
+git restore .                 # everything tracked
+git clean -fd                 # remove new untracked files (check with -n first)
+```
+
+## Undo the last commit (keep changes)
+```bash
+git reset --soft HEAD~1
+```
+
+## Undo a commit safely (already pushed)
+```bash
+git revert <hash>
+```
+
+## Throw away the whole AI branch
+```bash
+git switch main && git branch -D ai/<task-id>
+```
+
+## Recover "lost" work
+```bash
+git reflog            # find the hash, then:
+git switch -c rescue <hash>
+```
+
+## Restore one file from an earlier commit
+```bash
+git restore --source=<hash> -- <file>
+```
+
+## Known good commits
+| Date | Hash | What worked |
+|---|---|---|
+| 2026-12-06 | (initial) | scaffold |
