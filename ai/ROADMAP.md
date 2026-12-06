@@ -12,16 +12,13 @@
 ```
 
 ## Now
-- [ ] T-010 End-to-end pipeline & `pii-redact` CLI
-  - Goal: Wire all 4 layers into `pipeline.py` and `cli.py` outputting sanitized PNG/JPG plus secret-free `RedactionAuditLog` JSON.
-  - Files likely touched: `src/pii_redactor/pipeline.py`, `src/pii_redactor/cli.py`, `tests/test_pipeline_e2e.py`
-  - Done when: Running `pii-redact` on a synthetic screenshot produces redacted image + secret-free audit log + `zero_leak_passed=true`.
-
-## Next
 - [ ] T-011 Synthetic benchmark generator & evaluator
   - Goal: Generate synthetic UI screenshots with planted fake PII/credentials/faces and measure Precision, Recall, F1, zero-leak rate, and ms/image.
   - Files likely touched: `src/pii_redactor/benchmark.py`, `tests/test_benchmark.py`
   - Done when: Benchmark command prints per-class Precision/Recall/F1 and CPU latency metrics.
+
+## Next
+- (none — ready for Colab weights drop-in & optional T-012 HTTP sidecar)
 
 ## Later / ideas
 - [ ] T-012 Optional local FastAPI HTTP sidecar for AI browser agents (requires `fastapi` + `uvicorn` approval in `DEPENDENCIES.md`).
@@ -38,3 +35,4 @@
 - [x] T-007b Local multimodal `LayoutLMv3` ONNX & Presidio baseline (`detectors/multimodal.py`, `detectors/ner.py`, `test_multimodal.py`, 37/37 tests)
 - [x] T-008 Local MediaPipe BlazeFace & QR code detector (`detectors/faces.py`, `detectors/qr.py`, `test_faces_qr.py`, 41/41 tests)
 - [x] T-009 Pixel masking & Zero-Leak Verification pass (`masking.py`, `verifier.py`, `test_masking_verifier.py`, 44/44 tests)
+- [x] T-010 End-to-end pipeline & `pii-redact` CLI (`pipeline.py`, `cli.py`, `test_pipeline_e2e.py`, 48/48 tests)

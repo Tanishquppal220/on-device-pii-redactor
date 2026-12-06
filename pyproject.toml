@@ -23,6 +23,9 @@ dependencies = [
     "typer>=0.29,<1.0",
 ]
 
+[project.scripts]
+pii-redact = "pii_redactor.cli:main"
+
 [dependency-groups]
 dev = [
     "mypy>=2.4,<3.0",

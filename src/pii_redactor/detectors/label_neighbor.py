@@ -19,6 +19,7 @@ _HELP_SENTENCE_RE = re.compile(
     r"\b(?:must\s+be|should\s+be|at\s+least|characters|requirements|strength|minimum)\b",
     re.IGNORECASE,
 )
+_ROW_FIELD_COLON_RE = re.compile(r"\b[A-Za-z]{2,}\s*:")
 
 _SINGLE_LABEL_MAP: dict[str, DetectionType] = {
     "password": DetectionType.PASSWORD,
@@ -135,6 +136,13 @@ _COMMON_FORM_LABELS: frozenset[str] = frozenset(
         "aadhaar",
         "pan",
         "account",
+        "invoice",
+        "status",
+        "total",
+        "amount",
+        "date",
+        "balance",
+        "order",
     }
 )
 
@@ -275,7 +283,11 @@ def _find_below_neighbor(
         return []
     candidates.sort(key=lambda entry: (entry[0], entry[1]))
     first = candidates[0][2]
-    if first.uid in all_label_uids or _is_non_secret_candidate(first.word.text):
+    if (
+        first.uid in all_label_uids
+        or _is_non_secret_candidate(first.word.text)
+        or _ROW_FIELD_COLON_RE.search(first.line_text) is not None
+    ):
         return []
     return _collect_contiguous_right(first, all_words, consumed_uids | all_label_uids | label_uids)
 
