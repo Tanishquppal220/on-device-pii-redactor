@@ -6,25 +6,26 @@
 **Last updated:** 2026-12-06 by Gemini 4 Hydrogen
 
 ## Current goal
-Build the 4-layer local visual PII & credential redaction pipeline incrementally from `ai/ROADMAP.md`.
+Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) local privacy redactor task-by-task using the Pair Programming & Loophole Gate.
 
 ## Where we are
 - Done:
-  - `T-001`: Locked project specification, offline/zero-secret-log constraints, architecture, Mermaid data flow, and decisions (`D-001`–`D-005`).
-  - `T-002`: Pinned Python `3.12` via `uv`, approved core packages in `ai/DEPENDENCIES.md`, initialized `pyproject.toml`, `src/pii_redactor/`, `tests/test_smoke.py`, synced `.venv`, and verified `ruff`, `mypy`, `pytest`, and core library imports.
+  - Applied `D-006` (Pair Programming & Loophole Gate in `AGENTS.md` and `ai/CHECKLIST.md`) and `D-007` (Path 3 Multimodal `LayoutLMv3` Colab GPU -> INT8 ONNX + `cv2.QRCodeDetector` in `ai/` docs and `.gitignore`).
+  - `T-003`: Implemented `src/pii_redactor/models.py`, `src/pii_redactor/prep.py`, and `tests/test_prep.py` covering all 6 agreed loopholes (`L1`–`L6`), verified with `ruff`, `mypy --strict`, and `pytest` (`8 passed`).
 - In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-003 Core data models & image preprocessor (`ai/ROADMAP.md`).
+T-004 Pluggable `OCRBackend` & line reconstruction (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
 
 ## Files touched last session
-- `AGENTS.md`, `README.md`, `.gitignore`, `.python-version`, `pyproject.toml`, `uv.lock`, `src/pii_redactor/__init__.py`, `tests/test_smoke.py`, `ai/*`
+- `AGENTS.md`, `.gitignore`, `ai/CHECKLIST.md`, `ai/DECISIONS.md`, `ai/ARCHITECTURE.md`, `ai/FLOW.md`, `ai/DEPENDENCIES.md`, `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
+- `src/pii_redactor/models.py`, `src/pii_redactor/prep.py`, `tests/test_prep.py`
 
 ## Gotchas / things to remember
-- System Python is `3.14.10`, so always run commands through `uv run ...` (which uses `.python-version` = `3.12` / `cpython-3.12.13`).
-- `mediapipe==1.3.0` is installed; check its exact face detection API (`mp.tasks.vision.FaceDetector` vs `solutions`) when implementing `T-008`.
-- `spacy==3.8.18` and `presidio-analyzer==2.2.362` are installed; for `T-007` we'll need the `en_core_web_sm` model downloaded locally once for offline NER.
+- Always run commands via `uv run ...` (`.python-version` = `3.12` / `cpython-3.12.13`; system Python is `3.14.10`).
+- `NumPy` array inputs to `load_and_prepare` are expected in **RGB** (or grayscale / RGBA) order — remember `cv2.imread` reads BGR, so load via `load_and_prepare(path)` rather than raw `cv2.imread`!
+- Before implementing `T-007b`, ask user approval in `ai/DEPENDENCIES.md` to declare `tokenizers` and `onnxruntime` directly in `pyproject.toml`.
 
 ## Open questions for me
-- None blocking `T-003`; ready to start implementing `models.py` and `prep.py` when you say go.
+- Ready to begin the **pair programming loophole hunt for `T-004`** (`OCRBackend` + `line_builder.py`) when you are.

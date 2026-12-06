@@ -6,6 +6,9 @@ You are working on **on-device-pii-redactor** using **Gemini 4 Hydrogen**. Follo
 Read, in this order: `ai/HANDOVER.md` → `ai/CONSTRAINTS.md` → `ai/ARCHITECTURE.md` → `ai/ROADMAP.md`. Read others (`FLOW.md`, `DEPENDENCIES.md`, `DECISIONS.md`) only when relevant.
 
 ## Working rules
+0. **Pair Programming & Loophole Gate (before coding any `ROADMAP.md` task):**
+   - Present the feature brief (files, data contracts, assumptions) to the user first.
+   - Collaboratively identify loopholes (privacy/security, geometry/OCR accuracy, edge cases, performance) and agree on fixes *before* writing implementation code.
 1. One task per prompt, taken from `ai/ROADMAP.md`. Do not start the next one.
 2. Obey `ai/CONSTRAINTS.md` absolutely. If a task needs to break it, stop and ask.
 3. Make the smallest diff that works. No full-file rewrites unless I ask.

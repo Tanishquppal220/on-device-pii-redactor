@@ -48,3 +48,17 @@
 - Alternatives rejected: Light Gaussian blur alone (reversible/less secure).
 - Chosen by: both
 - Status: active
+
+### D-006 — Pair programming & pre-implementation loophole gate (2026-12-06)
+- Decision: Before writing implementation code for any `ROADMAP.md` task, present the feature brief and collaboratively identify and resolve loopholes with the user.
+- Why: Prevents double work and catches privacy, coordinate-mapping, and edge-case bugs before code is written.
+- Alternatives rejected: Jumping straight into coding and fixing architectural loopholes retroactively.
+- Chosen by: me
+- Status: active
+
+### D-007 — Path 3 Multimodal fine-tuning (`LayoutLMv3` Colab GPU -> INT8 ONNX) + QR detection (2026-12-06)
+- Decision: Keep the deterministic core (`T-003`–`T-006`) + MediaPipe BlazeFace + `cv2.QRCodeDetector`, and incorporate a Colab-fine-tuned `microsoft/layoutlmv3-base` model exported to INT8 ONNX (`models/pii_ner_onnx/`) for multimodal (pixels + 2D layout boxes + OCR text) PII classification on CPU via `onnxruntime`.
+- Why: Gives genuine multimodal Computer Vision + NLP fine-tuning for layout-dependent secrets (tables, multi-line addresses, icon-only fields, KYC cards) while keeping laptop inference 100% offline and PyTorch-free.
+- Alternatives rejected: Text-only NER alone (misses 2D UI layout cues and feels purely NLP), or running unquantized PyTorch at runtime (too heavy).
+- Chosen by: both
+- Status: active

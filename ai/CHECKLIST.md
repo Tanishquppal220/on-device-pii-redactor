@@ -13,6 +13,7 @@
 - [ ] `ai/CONSTRAINTS.md` not violated
 
 ## Per task
+- [ ] Pre-implementation loophole review completed with user and edge-case tests added
 - [ ] Task's acceptance criteria (from `ai/ROADMAP.md`) manually exercised
 - [ ] One happy path and one failure/edge case tried
 - [ ] New behaviour has a test, or a stated reason why not

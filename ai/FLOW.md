@@ -14,11 +14,12 @@ flowchart LR
   OCR --> Lines["line_builder.py: Horizontal Lines + Char-to-Box Map"]
   Lines --> DetRules["detectors/patterns.py + checksums.py (Verhoeff/Luhn + Typo Norm)"]
   Lines --> DetNeighbor["detectors/label_neighbor.py (Password/CVV/PIN/API Key)"]
-  Lines --> DetNER["detectors/ner.py (Presidio + spaCy)"]
-  Img --> DetFace["detectors/faces.py (MediaPipe BlazeFace)"]
+  Lines --> DetMM["detectors/multimodal_ner.py (LayoutLMv3 INT8 ONNX: Pixels + Boxes + Text)"]
+  Img --> DetMM
+  Img --> DetFace["detectors/faces.py (MediaPipe BlazeFace + QRCodeDetector)"]
   DetRules --> Mask["masking.py: Pad + Merge + Black Box / Face Blur"]
   DetNeighbor --> Mask
-  DetNER --> Mask
+  DetMM --> Mask
   DetFace --> Mask
   Mask --> Sanitized["Sanitized Image"]
   Sanitized --> Verify["verifier.py: Zero-Leak Re-Scan"]

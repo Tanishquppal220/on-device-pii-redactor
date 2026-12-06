@@ -23,6 +23,8 @@
 ## Proposed (awaiting my approval)
 | Package | Why needed | Alternatives considered |
 |---|---|---|
+| `onnxruntime` | Direct declaration for `LayoutLMv3` INT8 ONNX inference in `T-007b` (already installed transitively via `rapidocr-onnxruntime`) | None |
+| `tokenizers` | Lightweight Rust fast tokenizer (~3 MB) for `LayoutLMv3` ONNX offline inference in `T-007b` (no PyTorch needed) | `transformers` (too heavy for runtime) |
 | `fastapi` + `uvicorn` | Optional local HTTP sidecar for AI browser agents (later phase) | CLI invocation (`pii-redact`) |
 
 ## Banned

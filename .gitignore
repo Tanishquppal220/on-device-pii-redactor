@@ -36,3 +36,8 @@ Desktop.ini
 logs/
 tmp/
 temp/
+
+# Binary ML weights (keep configs/metrics tracked, avoid large ONNX binaries in git)
+models/**/*.onnx
+models/**/*.onnx.data
+
