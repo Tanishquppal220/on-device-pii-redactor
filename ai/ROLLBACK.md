@@ -55,3 +55,4 @@ git restore --source=<hash> -- <file>
 | 2026-12-06 | `0c4e24a` | T-007a Colab `LayoutLMv3` training & hybrid HF/synthetic corpus (`33/33` passing) |
 | 2026-12-06 | `343360d` | T-007b offline `LayoutLMv3` ONNX & Presidio baseline (`37/37` passing) |
 | 2026-12-06 | `dafeb91` | T-008 BlazeFace, Haar fallback, & multi-QR detector (`41/41` passing) |
+| 2026-12-07 | `6ecfe9e` | T-009 pixel masking & Zero-Leak Verification (`44/44` passing) |

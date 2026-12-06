@@ -14,3 +14,4 @@
 | 2026-12-06 | `0c4e24a` | T-007a | Added disjoint Indian/UI corpus, HF `ai4privacy`/`WebPII` adapters, Colab `LayoutLMv3` INT8 ONNX script | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `343360d` | T-007b | Approved `tokenizers`+`onnxruntime`; added `multimodal.py` (`LayoutLMv3` ONNX), `ner.py`, `test_multimodal.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `dafeb91` | T-008 | Added BlazeFace Tasks API (`L-FQ1`–`L-FQ3`), Haar fallback, multi-QR detector, `test_faces_qr.py` | Gemini 4 Hydrogen | yes |
+| 2026-12-07 | `6ecfe9e` | T-009 | Added basis-padded black masking, pixelate+blur faces, Zero-Leak verifier (`L-MV1`–`L-MV4`) | Gemini 4 Hydrogen | yes |
