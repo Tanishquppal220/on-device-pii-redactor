@@ -15,3 +15,4 @@
 | 2026-12-06 | `343360d` | T-007b | Approved `tokenizers`+`onnxruntime`; added `multimodal.py` (`LayoutLMv3` ONNX), `ner.py`, `test_multimodal.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-06 | `dafeb91` | T-008 | Added BlazeFace Tasks API (`L-FQ1`–`L-FQ3`), Haar fallback, multi-QR detector, `test_faces_qr.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-07 | `6ecfe9e` | T-009 | Added basis-padded black masking, pixelate+blur faces, Zero-Leak verifier (`L-MV1`–`L-MV4`) | Gemini 4 Hydrogen | yes |
+| 2026-12-07 | `64fd3fd` | T-010 | Added `RedactionPipeline`, `pii-redact` CLI, cross-layer dedup, remediation, `test_pipeline_e2e.py` | Gemini 4 Hydrogen | yes |
