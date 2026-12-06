@@ -4,20 +4,22 @@
 > **Rule:** The AI must run these and paste real output, not claim success.
 
 ## Always
-- [ ] Project builds / compiles with no new errors
-- [ ] Lint and type-check pass
-- [ ] Existing tests pass; no tests deleted or weakened
+- [ ] Project builds / imports cleanly with no new errors
+- [ ] Lint (`ruff`) and type-check (`mypy`) pass
+- [ ] Existing tests (`pytest`) pass; no tests deleted or weakened
 - [ ] Only the files named in the task were changed (`git diff --stat`)
-- [ ] No new dependencies, or they were approved in DEPENDENCIES.md
-- [ ] No secrets, keys, or debug leftovers in the diff
-- [ ] CONSTRAINTS.md not violated
+- [ ] No new dependencies, or they were approved in `ai/DEPENDENCIES.md`
+- [ ] No secrets, raw PII values, or debug leftovers in code, logs, or diff
+- [ ] `ai/CONSTRAINTS.md` not violated
 
 ## Per task
-- [ ] Task's acceptance criteria (from ROADMAP.md) manually exercised
+- [ ] Task's acceptance criteria (from `ai/ROADMAP.md`) manually exercised
 - [ ] One happy path and one failure/edge case tried
 - [ ] New behaviour has a test, or a stated reason why not
 
 ## Commands
-```
-# fill in: build, lint, typecheck, test
+```bash
+uv run ruff check src tests
+uv run mypy src
+uv run pytest -v
 ```

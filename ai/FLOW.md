@@ -4,25 +4,33 @@
 > **Update when:** an endpoint, auth step, or state store changes.
 
 ## Auth flow
-```mermaid
-sequenceDiagram
-  participant U as User
-  participant C as Client
-  participant A as API
-  participant D as DB
-  U->>C: (TBD)
-```
+- No user authentication or remote API calls; runs strictly locally on-device.
 
 ## Main data flow
 ```mermaid
 flowchart LR
-  User --> Client --> API --> DB
+  Img["Input Screenshot (PNG/JPG)"] --> Prep["prep.py: Upscale & Dark-Mode Normalize"]
+  Prep --> OCR["OCRBackend: WordBoxes (x,y,w,h)"]
+  OCR --> Lines["line_builder.py: Horizontal Lines + Char-to-Box Map"]
+  Lines --> DetRules["detectors/patterns.py + checksums.py (Verhoeff/Luhn + Typo Norm)"]
+  Lines --> DetNeighbor["detectors/label_neighbor.py (Password/CVV/PIN/API Key)"]
+  Lines --> DetNER["detectors/ner.py (Presidio + spaCy)"]
+  Img --> DetFace["detectors/faces.py (MediaPipe BlazeFace)"]
+  DetRules --> Mask["masking.py: Pad + Merge + Black Box / Face Blur"]
+  DetNeighbor --> Mask
+  DetNER --> Mask
+  DetFace --> Mask
+  Mask --> Sanitized["Sanitized Image"]
+  Sanitized --> Verify["verifier.py: Zero-Leak Re-Scan"]
+  Verify --> Output["Sanitized Image + Secret-Free RedactionAuditLog"]
 ```
 
 ## State management
-- Where state lives (client / server / URL / cache): TBD
+- Stateless per-image processing; temporary normalized/upscaled buffers stay in memory only and raw text is discarded after redaction (never persisted in audit logs).
 
-## API surface
-| Method | Route | Auth | Purpose |
-|---|---|---|---|
-| | | | |
+## CLI / Library surface
+| Interface | Target | Purpose |
+|---|---|---|
+| Python API | `pii_redactor.redact_image(...)` | Library call for local agents/scripts |
+| CLI | `pii-redact <input> --out <path> --audit <json>` | Local file redaction + JSON audit report |
+| Benchmark | `python -m pii_redactor.benchmark` | Synthetic dataset Precision/Recall/F1 & latency |

@@ -6,23 +6,25 @@
 **Last updated:** 2026-12-06 by Gemini 4 Hydrogen
 
 ## Current goal
-Initialize repository baseline and AI context scaffold before defining project scope and tech stack.
+Build the 4-layer local visual PII & credential redaction pipeline incrementally from `ai/ROADMAP.md`.
 
 ## Where we are
-- Done: Scaffolded `AGENTS.md`, `ai/` context files, `.gitignore`, `.gitattributes`, `.editorconfig`, and `README.md`.
-- In progress: Awaiting user's project description, constraints, and tech stack choices.
+- Done:
+  - `T-001`: Locked project specification, offline/zero-secret-log constraints, architecture, Mermaid data flow, and decisions (`D-001`–`D-005`).
+  - `T-002`: Pinned Python `3.12` via `uv`, approved core packages in `ai/DEPENDENCIES.md`, initialized `pyproject.toml`, `src/pii_redactor/`, `tests/test_smoke.py`, synced `.venv`, and verified `ruff`, `mypy`, `pytest`, and core library imports.
+- In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-001 Define project purpose and requirements (`ai/ROADMAP.md`).
+T-003 Core data models & image preprocessor (`ai/ROADMAP.md`).
 
 ## Files touched last session
-- `AGENTS.md`, `README.md`, `.gitignore`, `.gitattributes`, `.editorconfig`, `ai/*`
+- `AGENTS.md`, `README.md`, `.gitignore`, `.python-version`, `pyproject.toml`, `uv.lock`, `src/pii_redactor/__init__.py`, `tests/test_smoke.py`, `ai/*`
 
 ## Gotchas / things to remember
-- Project is currently stack-agnostic; do not assume a language or add dependencies until the user shares the project specification.
+- System Python is `3.14.10`, so always run commands through `uv run ...` (which uses `.python-version` = `3.12` / `cpython-3.12.13`).
+- `mediapipe==1.3.0` is installed; check its exact face detection API (`mp.tasks.vision.FaceDetector` vs `solutions`) when implementing `T-008`.
+- `spacy==3.8.18` and `presidio-analyzer==2.2.362` are installed; for `T-007` we'll need the `en_core_web_sm` model downloaded locally once for offline NER.
 
 ## Open questions for me
-- What is the project going to be about, and which stack/platform do you want to use?
-- Any files, dependencies, or rules that should go into `ai/CONSTRAINTS.md` right away?
-- Any architectural or tooling decisions already made to log in `ai/DECISIONS.md`?
+- None blocking `T-003`; ready to start implementing `models.py` and `prep.py` when you say go.

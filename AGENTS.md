@@ -15,11 +15,11 @@ Read, in this order: `ai/HANDOVER.md` → `ai/CONSTRAINTS.md` → `ai/ARCHITECTU
 7. At the end of a task, update `HANDOVER.md`, and log changes in `DIFFS.md`, new choices in `DECISIONS.md`, mistakes in `BUGS.md`.
 
 ## Style & conventions
-- Language / framework: TBD
-- Formatting / lint: TBD
-- Naming: TBD
-- Styling (UI): TBD
-- Testing: TBD
+- Language / framework: Python 3.12 (`uv`), CLI (`typer`) + library (`src/pii_redactor`)
+- Formatting / lint: `ruff` (line length 100, target `py312`), strict type annotations checked by `mypy`
+- Naming: `snake_case` modules/functions, `PascalCase` classes/dataclasses/enums, `UPPER_SNAKE_CASE` constants
+- Styling (UI): N/A (CLI / local library first)
+- Testing: `pytest` in `tests/`; never use real PII in tests or logs
 
 ## Communication
 - Explain changes in plain English, briefly.

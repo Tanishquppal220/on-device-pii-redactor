@@ -5,6 +5,20 @@
 *.pem
 *.key
 
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
 # OS files
 .DS_Store
 Thumbs.db
