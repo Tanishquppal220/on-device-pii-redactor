@@ -45,4 +45,4 @@ git restore --source=<hash> -- <file>
 ## Known good commits
 | Date | Hash | What worked |
 |---|---|---|
-| 2026-12-06 | (initial) | scaffold |
+| 2026-12-06 | `3eb1d5e` | scaffold |
