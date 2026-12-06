@@ -62,3 +62,10 @@
 - Alternatives rejected: Text-only NER alone (misses 2D UI layout cues and feels purely NLP), or running unquantized PyTorch at runtime (too heavy).
 - Chosen by: both
 - Status: active
+
+### D-008 — Oriented-polygon preservation & virtual-upright coordinate deskewing (`T-004b`, 2026-12-06)
+- Decision: Store optional 4-corner `polygon` on `WordBox`/`Detection`, batch-check `RapidOCR.text_cls` to un-reverse `char_polygons` on 90°/135°/180° crops, and cluster `TextLine`s in a virtual-upright rotated coordinate frame per orientation bucket.
+- Why: Phone photos at 45°/60°/90°/180° must reconstruct diagonal/vertical words accurately and mask tightly with `cv2.fillPoly` without double-rotating or blurring the user's original image.
+- Alternatives rejected: Rotating/un-rotating raster pixels (degrades quality and crops corners) or axis-aligned bounding boxes only (breaks diagonal line grouping).
+- Chosen by: both
+- Status: active

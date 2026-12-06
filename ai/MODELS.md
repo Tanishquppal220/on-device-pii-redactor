@@ -9,6 +9,7 @@
 | 2026-12-06 | Project scaffold (`T-001`, `T-002`) | Gemini 4 Hydrogen | | Initialized `ai/` spec, Python 3.12 `uv` env, smoke test |
 | 2026-12-06 | Core models & image prep (`T-003`) | Gemini 4 Hydrogen | | Implemented `models.py`, `prep.py`, `test_prep.py` (8 passed, strict `mypy` & `ruff` clean) |
 | 2026-12-06 | Pluggable OCR & line builder (`T-004`) | Gemini 4 Hydrogen | | Implemented `ocr/*` (`RapidOCRBackend`, `TesseractBackend`, `line_builder.py`), 15/15 passed |
+| 2026-12-06 | Rotated polygon & deskew (`T-004b`) | Gemini 4 Hydrogen | | Added oriented polygons, `text_cls` 180-deg fix, virtual-upright `line_builder` (19/19 passed) |
 
 ## Model quirks learned
 -

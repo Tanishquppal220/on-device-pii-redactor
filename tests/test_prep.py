@@ -156,3 +156,17 @@ def test_prep_rejects_oversized_and_invalid_inputs(tmp_path: Path) -> None:
 
     with pytest.raises(ImagePrepError, match="empty"):
         load_and_prepare(b"")
+
+
+def test_polygon_mapping_and_from_polygon() -> None:
+    arr = np.full((100, 200, 3), 240, dtype=np.uint8)
+    prepared = load_and_prepare(arr)
+    assert prepared.scale_x == pytest.approx(2.0)
+
+    mapped_poly = prepared.map_polygon_to_original(
+        [(20.0, 40.0), (100.0, 20.0), (120.0, 60.0), (40.0, 80.0)]
+    )
+    assert mapped_poly == ((10, 20), (50, 10), (60, 30), (20, 40))
+    assert BoundingBox.from_polygon(mapped_poly, 200, 100) == BoundingBox(
+        x=10, y=10, width=50, height=30
+    )

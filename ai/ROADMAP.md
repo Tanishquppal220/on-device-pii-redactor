@@ -55,3 +55,4 @@
 - [x] T-002 Select tech stack, approve dependencies, and initialize Python 3.12 skeleton (`uv`)
 - [x] T-003 Core data models & image preprocessor (`models.py`, `prep.py`, `test_prep.py`)
 - [x] T-004 Pluggable `OCRBackend` (`RapidOCRBackend`, `TesseractBackend`) & `line_builder.py` (`test_line_builder.py`)
+- [x] T-004b Rotated-polygon preservation & virtual-upright coordinate deskewing (`models.py`, `prep.py`, `ocr/*`, 19/19 tests)

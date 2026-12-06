@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
 
@@ -16,6 +18,8 @@ from pii_redactor.ocr import (
     boxes_for_char_range,
     build_lines,
     deduplicate_word_boxes,
+    estimate_dominant_angle,
+    word_boxes_for_char_range,
 )
 from pii_redactor.prep import load_and_prepare
 
@@ -163,3 +167,108 @@ def test_real_ocr_backends_extract_from_synthetic_screenshot() -> None:
         for word in words:
             assert 0 <= word.box.x < word.box.x2 <= prepared.orig_width
             assert 0 <= word.box.y < word.box.y2 <= prepared.orig_height
+
+
+def _rotated_word(text: str, cx: float, cy: float, w: float, h: float, deg: float) -> WordBox:
+    """Create a synthetic WordBox whose polygon is rotated by `deg` degrees (screen coords)."""
+    rad = math.radians(deg)
+    ux, uy = math.cos(rad), math.sin(rad)
+    vx, vy = -uy, ux
+    hw, hh = w / 2.0, h / 2.0
+    corners = [
+        (round(cx - hw * ux - hh * vx), round(cy - hw * uy - hh * vy)),
+        (round(cx + hw * ux - hh * vx), round(cy + hw * uy - hh * vy)),
+        (round(cx + hw * ux + hh * vx), round(cy + hw * uy + hh * vy)),
+        (round(cx - hw * ux + hh * vx), round(cy - hw * uy + hh * vy)),
+    ]
+    xs = [pt[0] for pt in corners]
+    ys = [pt[1] for pt in corners]
+    box = BoundingBox(
+        x=min(xs),
+        y=min(ys),
+        width=max(xs) - min(xs),
+        height=max(ys) - min(ys),
+    )
+    return WordBox(text=text, box=box, confidence=0.98, polygon=tuple(corners))
+
+
+def test_build_lines_reconstructs_45_and_60_degree_diagonal_words() -> None:
+    # Words placed along a -45 degree diagonal (realistic ~14px word gap).
+    words = [
+        _rotated_word("9012", cx=290, cy=210, w=50, h=20, deg=-45.0),
+        _rotated_word("2341", cx=200, cy=300, w=50, h=20, deg=-45.0),
+        _rotated_word("5678", cx=245, cy=255, w=50, h=20, deg=-45.0),
+    ]
+    assert estimate_dominant_angle(words) == pytest.approx(-45.0, abs=1.5)
+
+    lines = build_lines(words)
+    assert len(lines) == 1
+    assert lines[0].text == "2341 5678 9012"
+
+    matched_words = word_boxes_for_char_range(lines[0], 0, len(lines[0].text))
+    assert len(matched_words) == 3
+    assert all(w.polygon is not None and len(w.polygon) == 4 for w in matched_words)
+
+    # Also verify +60 degree diagonal words stitch cleanly.
+    rad60 = math.radians(60.0)
+    step = 62.0
+    words_60 = [
+        _rotated_word(
+            "5678",
+            cx=150 + step * math.cos(rad60),
+            cy=150 + step * math.sin(rad60),
+            w=50,
+            h=20,
+            deg=60.0,
+        ),
+        _rotated_word("2341", cx=150.0, cy=150.0, w=50, h=20, deg=60.0),
+    ]
+    lines_60 = build_lines(words_60)
+    assert len(lines_60) == 1
+    assert lines_60[0].text == "2341 5678"
+
+
+def test_build_lines_keeps_mixed_angle_blocks_separate() -> None:
+    # Horizontal line at 0 deg + tilted card line at +60 deg must remain separate TextLines.
+    upright = [
+        _wb("User:", x=30, y=50, w=50, h=18),
+        _wb("Aarav", x=90, y=50, w=60, h=18),
+    ]
+    tilted = [
+        _rotated_word("2341", cx=200, cy=250, w=50, h=18, deg=60.0),
+        _rotated_word("5678", cx=235, cy=310, w=50, h=18, deg=60.0),
+    ]
+    lines = build_lines(upright + tilted)
+    texts = {line.text for line in lines}
+    assert texts == {"User: Aarav", "2341 5678"}
+
+
+def test_real_rapidocr_handles_45_60_and_180_degree_rotated_photos() -> None:
+    img = Image.new("RGB", (700, 300), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.load_default(size=28)
+    draw.text((80, 110), "Password: Secret99", fill=(10, 10, 10), font=font)
+    draw.text((80, 170), "2341 5678 9012", fill=(10, 10, 10), font=font)
+
+    backend = RapidOCRBackend()
+    for angle in (45, 60, 180):
+        rotated = img.rotate(angle, expand=True, fillcolor=(255, 255, 255))
+        prepared = load_and_prepare(np.asarray(rotated, dtype=np.uint8))
+        words = backend.extract_words(prepared)
+        lines = build_lines(words)
+        joined = " ".join(line.text for line in lines)
+
+        assert "Secret99" in joined, f"angle={angle} missed Secret99: {joined!r}"
+        assert "2341" in joined and "9012" in joined, f"angle={angle} missed digits: {joined!r}"
+
+        for word in words:
+            assert word.polygon is not None and len(word.polygon) == 4
+            for px, py in word.polygon:
+                assert 0 <= px <= prepared.orig_width
+                assert 0 <= py <= prepared.orig_height
+
+        # At 180 degrees, 'Secret99' lies on the LEFT of 'Password:' in image coordinates.
+        if angle == 180:
+            pwd_label = next(w for w in words if "Password" in w.text)
+            secret_word = next(w for w in words if "Secret99" in w.text)
+            assert secret_word.box.x < pwd_label.box.x

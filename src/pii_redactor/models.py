@@ -3,9 +3,25 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+Point2D = tuple[int, int]
+Polygon = tuple[Point2D, ...]
+
+
+def _validate_polygon_points(poly: Polygon | None) -> Polygon | None:
+    """Validate optional polygon has >= 3 non-negative pixel vertices."""
+    if poly is None:
+        return None
+    if len(poly) < 3:
+        raise ValueError("Polygon must contain at least 3 vertices")
+    for px, py in poly:
+        if px < 0 or py < 0:
+            raise ValueError(f"Polygon vertex ({px}, {py}) must be non-negative")
+    return poly
 
 
 class DetectionType(StrEnum):
@@ -91,6 +107,28 @@ class BoundingBox(BaseModel):
         return (nx1, ny1, nx2, ny2)
 
     @classmethod
+    def from_polygon(
+        cls,
+        polygon: Sequence[Point2D],
+        image_width: int,
+        image_height: int,
+    ) -> BoundingBox | None:
+        """Return axis-aligned BoundingBox enclosing a polygon, clamped to image bounds."""
+        if not polygon or image_width <= 0 or image_height <= 0:
+            return None
+        xs = [pt[0] for pt in polygon]
+        ys = [pt[1] for pt in polygon]
+        x1 = max(0, min(xs))
+        y1 = max(0, min(ys))
+        x2 = min(image_width, max(xs))
+        y2 = min(image_height, max(ys))
+        w = x2 - x1
+        h = y2 - y1
+        if w <= 0 or h <= 0:
+            return None
+        return cls(x=x1, y=y1, width=w, height=h)
+
+    @classmethod
     def from_unscaled(
         cls,
         x: float,
@@ -129,6 +167,12 @@ class WordBox(BaseModel):
     text: str = Field(min_length=1, repr=False)
     box: BoundingBox
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    polygon: Polygon | None = Field(default=None, repr=False)
+
+    @field_validator("polygon")
+    @classmethod
+    def _check_polygon(cls, value: Polygon | None) -> Polygon | None:
+        return _validate_polygon_points(value)
 
     def __repr__(self) -> str:
         return (
@@ -193,6 +237,12 @@ class Detection(BaseModel):
     method: str = Field(min_length=1)
     box: BoundingBox
     confidence: float = Field(ge=0.0, le=1.0)
+    polygon: Polygon | None = Field(default=None, repr=False)
+
+    @field_validator("polygon")
+    @classmethod
+    def _check_polygon(cls, value: Polygon | None) -> Polygon | None:
+        return _validate_polygon_points(value)
 
 
 class StageTimingMs(BaseModel):

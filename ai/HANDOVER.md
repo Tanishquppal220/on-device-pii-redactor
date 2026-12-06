@@ -10,9 +10,8 @@ Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) lo
 
 ## Where we are
 - Done:
-  - `T-001` & `T-002`: Spec, constraints, `uv` Python `3.12` env, smoke test.
-  - `T-003`: `models.py`, `prep.py`, `test_prep.py` (all 6 loopholes `L1`–`L6`).
-  - `T-004`: Implemented `OCRBackend` protocol, `RapidOCRBackend` (`return_word_box=True`, RGB->BGR conversion), `TesseractBackend` (`conf == -1` filtering, confidence normalization), `deduplicate_word_boxes` for dark-mode dual-pass, `build_lines` with multi-column gap splitting, and `boxes_for_char_range` (`tests/test_line_builder.py`, 15/15 tests passing).
+  - `T-001`–`T-004`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` (`RapidOCRBackend`, `TesseractBackend`), `line_builder.py`.
+  - `T-004b`: Preserved oriented 4-point `polygon` on `WordBox`/`Detection`, added `PreparedImage.map_polygon_to_original`, added `RapidOCR` `text_cls` batch orientation check (fixing reversed `char_polygons` on 90°/135°/180° upside-down crops), and added virtual-upright coordinate deskewing in `line_builder.py` (`19/19` tests passing across 45°, 60°, 180°, and mixed-angle layouts).
 - In progress: None.
 - Blocked: None.
 
@@ -20,12 +19,14 @@ Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) lo
 T-005 Deterministic rules, checksums & OCR typo tolerance (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
 
 ## Files touched last session
-- `src/pii_redactor/ocr/__init__.py`, `src/pii_redactor/ocr/base.py`, `src/pii_redactor/ocr/rapidocr_backend.py`, `src/pii_redactor/ocr/tesseract_backend.py`, `src/pii_redactor/ocr/line_builder.py`, `tests/test_line_builder.py`
-- `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
+- `src/pii_redactor/models.py`, `src/pii_redactor/prep.py`, `src/pii_redactor/ocr/__init__.py`, `src/pii_redactor/ocr/base.py`, `src/pii_redactor/ocr/rapidocr_backend.py`, `src/pii_redactor/ocr/line_builder.py`
+- `tests/test_prep.py`, `tests/test_line_builder.py`
+- `ai/DECISIONS.md`, `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
 
 ## Gotchas / things to remember
-- `RapidOCR` returns phrase polygons + per-character `word_boxes` (with `return_word_box=True`) and expects BGR for `np.ndarray` inputs; `RapidOCRBackend` already converts RGB->BGR and splits phrases into word-level `WordBox`es.
-- Always run commands via `uv run ...` (`.python-version` = `3.12`).
+- `RapidOCR` returns `char_polygons` in reversed order when `text_cls` flags a crop as `"180"` (e.g., at 90°, 135°, 180° rotations); `RapidOCRBackend` already detects this via batch `text_cls` and un-reverses `char_polygons` before slicing words.
+- `TesseractBackend` (`--psm 6`) is suitable for roughly upright screenshots (`<= ~10°` skew); use `RapidOCRBackend` for arbitrary phone-photo angles (`45°`, `60°`, `90°`, `180°`, `270°`).
+- For `T-006` (`Label-Neighbor`), `T-007b` (`LayoutLMv3`), and `T-008` (`BlazeFace`), remember to support rotated geometry / `estimate_dominant_angle`!
 
 ## Open questions for me
 - Ready to begin the **pair programming loophole hunt for `T-005`** (`checksums.py` & `patterns.py`) when you are.

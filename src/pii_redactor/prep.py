@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from pii_redactor.models import BoundingBox
+from pii_redactor.models import BoundingBox, Polygon
 
 MAX_IMAGE_PIXELS = 40_000_000
 DEFAULT_UPSCALE_MIN_WIDTH = 1400
@@ -58,6 +59,20 @@ class PreparedImage:
             image_width=self.orig_width,
             image_height=self.orig_height,
         )
+
+    def map_polygon_to_original(
+        self,
+        polygon: Sequence[Sequence[float]],
+    ) -> Polygon | None:
+        """Map an OCR-space polygon back to clamped original integer pixel coordinates."""
+        if len(polygon) < 3 or self.orig_width <= 0 or self.orig_height <= 0:
+            return None
+        mapped: list[tuple[int, int]] = []
+        for pt in polygon:
+            ox = max(0, min(self.orig_width, round(float(pt[0]) / self.scale_x)))
+            oy = max(0, min(self.orig_height, round(float(pt[1]) / self.scale_y)))
+            mapped.append((ox, oy))
+        return tuple(mapped)
 
 
 def _pil_to_opaque_rgb(pil_image: Image.Image, max_pixels: int) -> NDArray[np.uint8]:

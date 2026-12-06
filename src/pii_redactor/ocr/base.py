@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Sequence
 from typing import Protocol, runtime_checkable
@@ -96,41 +97,158 @@ def polygon_to_xywh(polygon: Sequence[Sequence[float]]) -> tuple[float, float, f
     return (min_x, min_y, w, h)
 
 
+def _polygon_center(polygon: Sequence[Sequence[float]]) -> tuple[float, float]:
+    """Compute arithmetic centroid of a polygon."""
+    n = len(polygon)
+    return (
+        sum(float(pt[0]) for pt in polygon) / n,
+        sum(float(pt[1]) for pt in polygon) / n,
+    )
+
+
+def _resolve_reading_basis(
+    phrase_polygon: Sequence[Sequence[float]] | None,
+    ordered_char_polys: Sequence[Sequence[Sequence[float]]] | None,
+    is_upside_down: bool,
+) -> tuple[float, float, float, float]:
+    """Return orthonormal reading-direction basis (ux, uy, vx, vy) in image space."""
+    dx, dy = 1.0, 0.0
+    resolved = False
+
+    if ordered_char_polys is not None and len(ordered_char_polys) >= 2:
+        c0 = _polygon_center(ordered_char_polys[0])
+        c1 = _polygon_center(ordered_char_polys[-1])
+        cand_dx = c1[0] - c0[0]
+        cand_dy = c1[1] - c0[1]
+        if math.hypot(cand_dx, cand_dy) > 1e-3:
+            dx, dy = cand_dx, cand_dy
+            resolved = True
+
+    if not resolved and phrase_polygon is not None and len(phrase_polygon) >= 4:
+        p0, p1, p2 = phrase_polygon[0], phrase_polygon[1], phrase_polygon[2]
+        e1_dx = float(p1[0]) - float(p0[0])
+        e1_dy = float(p1[1]) - float(p0[1])
+        e2_dx = float(p2[0]) - float(p1[0])
+        e2_dy = float(p2[1]) - float(p1[1])
+        if math.hypot(e2_dx, e2_dy) > math.hypot(e1_dx, e1_dy):
+            dx, dy = e2_dx, e2_dy
+        else:
+            dx, dy = e1_dx, e1_dy
+        if is_upside_down:
+            dx, dy = -dx, -dy
+
+    norm = math.hypot(dx, dy)
+    if norm <= 1e-6:
+        return (1.0, 0.0, 0.0, 1.0)
+    ux, uy = dx / norm, dy / norm
+    # Perpendicular "down" vector (90 deg CW in screen coords where +x is right, +y is down).
+    vx, vy = -uy, ux
+    return (ux, uy, vx, vy)
+
+
+def _oriented_quad_from_points(
+    points: Sequence[Sequence[float]],
+    basis: tuple[float, float, float, float],
+) -> list[tuple[float, float]]:
+    """Build tight 4-corner polygon aligned with (ux, uy, vx, vy) enclosing points."""
+    ux, uy, vx, vy = basis
+    us = [float(pt[0]) * ux + float(pt[1]) * uy for pt in points]
+    vs = [float(pt[0]) * vx + float(pt[1]) * vy for pt in points]
+    u_min, u_max = min(us), max(us)
+    v_min, v_max = min(vs), max(vs)
+    return _uv_bounds_to_quad(u_min, u_max, v_min, v_max, basis)
+
+
+def _uv_bounds_to_quad(
+    u_min: float,
+    u_max: float,
+    v_min: float,
+    v_max: float,
+    basis: tuple[float, float, float, float],
+) -> list[tuple[float, float]]:
+    """Reconstruct [tl, tr, br, bl] quad corners from (u, v) projections."""
+    ux, uy, vx, vy = basis
+    return [
+        (u_min * ux + v_min * vx, u_min * uy + v_min * vy),
+        (u_max * ux + v_min * vx, u_max * uy + v_min * vy),
+        (u_max * ux + v_max * vx, u_max * uy + v_max * vy),
+        (u_min * ux + v_max * vx, u_min * uy + v_max * vy),
+    ]
+
+
 def split_phrase_into_words(
     text: str,
     phrase_xywh: tuple[float, float, float, float],
     confidence: float,
     prepared: PreparedImage,
     char_polygons: Sequence[Sequence[Sequence[float]]] | None = None,
+    phrase_polygon: Sequence[Sequence[float]] | None = None,
+    is_upside_down: bool = False,
 ) -> list[WordBox]:
-    """Split a phrase-level OCR result into word-level WordBoxes in original coordinates."""
+    """Split a phrase-level OCR result into word-level WordBoxes with oriented polygons."""
     if not text or not text.strip():
         return []
 
     px, py, pw, ph = phrase_xywh
     total_chars = len(text)
     has_exact_chars = char_polygons is not None and len(char_polygons) == total_chars
+    ordered_char_polys: Sequence[Sequence[Sequence[float]]] | None = None
+    if has_exact_chars and char_polygons is not None:
+        ordered_char_polys = list(reversed(char_polygons)) if is_upside_down else char_polygons
+
+    basis = _resolve_reading_basis(phrase_polygon, ordered_char_polys, is_upside_down)
     clamped_conf = max(0.0, min(1.0, float(confidence)))
+
+    # Precompute phrase (u, v) bounds for oriented proportional fallback if needed.
+    ux, uy, vx, vy = basis
+    fallback_pts: Sequence[Sequence[float]] = (
+        phrase_polygon
+        if phrase_polygon is not None and len(phrase_polygon) >= 3
+        else ((px, py), (px + pw, py), (px + pw, py + ph), (px, py + ph))
+    )
+    f_us = [float(pt[0]) * ux + float(pt[1]) * uy for pt in fallback_pts]
+    f_vs = [float(pt[0]) * vx + float(pt[1]) * vy for pt in fallback_pts]
+    phrase_u_min, phrase_u_max = min(f_us), max(f_us)
+    phrase_v_min, phrase_v_max = min(f_vs), max(f_vs)
+    phrase_u_span = max(1.0, phrase_u_max - phrase_u_min)
 
     words: list[WordBox] = []
     for match in _TOKEN_RE.finditer(text):
         token = match.group(0)
         start, end = match.start(), match.end()
 
-        xywh: tuple[float, float, float, float] | None = None
-        if has_exact_chars and char_polygons is not None:
-            token_points = [pt for poly in char_polygons[start:end] for pt in poly]
-            xywh = polygon_to_xywh(token_points)
+        oriented_quad: list[tuple[float, float]] | None = None
+        if ordered_char_polys is not None:
+            token_points = [pt for poly in ordered_char_polys[start:end] for pt in poly]
+            if token_points:
+                oriented_quad = _oriented_quad_from_points(token_points, basis)
 
+        if oriented_quad is None:
+            u0 = phrase_u_min + (start / total_chars) * phrase_u_span
+            u1 = phrase_u_min + (end / total_chars) * phrase_u_span
+            oriented_quad = _uv_bounds_to_quad(
+                u0,
+                max(u0 + 1.0, u1),
+                phrase_v_min,
+                phrase_v_max,
+                basis,
+            )
+
+        xywh = polygon_to_xywh(oriented_quad)
         if xywh is None:
-            # Fallback: proportional horizontal slice when char polygons are unavailable.
-            x0 = px + (start / total_chars) * pw
-            x1 = px + (end / total_chars) * pw
-            xywh = (x0, py, max(1.0, x1 - x0), ph)
-
-        mapped = prepared.map_box_to_original(xywh[0], xywh[1], xywh[2], xywh[3])
-        if mapped is not None:
-            words.append(WordBox(text=token, box=mapped, confidence=clamped_conf))
+            continue
+        mapped_box = prepared.map_box_to_original(xywh[0], xywh[1], xywh[2], xywh[3])
+        if mapped_box is None:
+            continue
+        mapped_poly = prepared.map_polygon_to_original(oriented_quad)
+        words.append(
+            WordBox(
+                text=token,
+                box=mapped_box,
+                confidence=clamped_conf,
+                polygon=mapped_poly,
+            )
+        )
     return words
 
 
