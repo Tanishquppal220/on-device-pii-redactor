@@ -5,3 +5,4 @@
 | Date | Commit | Task | Summary | Model | Reviewed by me |
 |---|---|---|---|---|---|
 | 2026-12-06 | `3eb1d5e` | scaffold | Added AI context files and repo hygiene baseline | Gemini 4 Hydrogen | yes |
+| 2026-12-06 | `b16c3b8` | T-001, T-002 | Locked spec in `ai/`, initialized Python 3.12 `uv` skeleton & smoke test | Gemini 4 Hydrogen | yes |
