@@ -1,0 +1,38 @@
+{
+  "base_model": "microsoft/layoutlmv3-base",
+  "onnx_opset": 17,
+  "id2label": {
+    "0": "O",
+    "1": "B-PERSON",
+    "2": "I-PERSON",
+    "3": "B-ADDRESS",
+    "4": "I-ADDRESS",
+    "5": "B-ORG",
+    "6": "I-ORG",
+    "7": "B-SECRET",
+    "8": "I-SECRET"
+  },
+  "label2id": {
+    "O": 0,
+    "B-PERSON": 1,
+    "I-PERSON": 2,
+    "B-ADDRESS": 3,
+    "I-ADDRESS": 4,
+    "B-ORG": 5,
+    "I-ORG": 6,
+    "B-SECRET": 7,
+    "I-SECRET": 8
+  },
+  "max_length": 512,
+  "image_size": 224,
+  "image_mean": [
+    0.5,
+    0.5,
+    0.5
+  ],
+  "image_std": [
+    0.5,
+    0.5,
+    0.5
+  ]
+}
