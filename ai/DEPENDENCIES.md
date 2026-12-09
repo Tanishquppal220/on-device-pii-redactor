@@ -7,7 +7,7 @@
 | Package | Version | Purpose | Approved on |
 |---|---|---|---|
 | `opencv-python-headless` | `>=5.1,<6.0` | Image prep, black box masking, pixelate + Gaussian face blur | 2026-12-06 |
-| `pillow` | `>=13.0,<14.0` | PNG/JPG image I/O and synthetic screenshot rendering | 2026-12-06 |
+| `pillow` | `>=12.0,<14.0` | PNG/JPG image I/O and synthetic screenshot rendering | 2026-12-06 |
 | `numpy` | `>=2.4,<3.0` | Pixel array manipulation | 2026-12-06 |
 | `rapidocr-onnxruntime` | `>=1.4,<2.0` | Primary local CPU OCR engine (via ONNXRuntime) | 2026-12-06 |
 | `pytesseract` | `>=0.3.13,<0.4` | Optional/benchmark OCR backend wrapping local `tesseract` 5.5.5 | 2026-12-06 |
@@ -18,6 +18,7 @@
 | `typer` | `>=0.29,<1.0` | CLI entrypoint (`pii-redact`) | 2026-12-06 |
 | `onnxruntime` | `>=1.32,<2.0` | Offline INT8 ONNX inference (`LayoutLMv3`) | 2026-12-06 |
 | `tokenizers` | `>=0.23,<1.0` | Fast Rust tokenizer for offline `LayoutLMv3` inference | 2026-12-06 |
+| `streamlit` | `>=1.40,<2.0` | Local interactive showcase UI (`T-012`) with telemetry disabled | 2026-12-09 |
 | `pytest` (dev) | `>=9.2,<10.0` | Unit, integration, and zero-leak verification tests | 2026-12-06 |
 | `ruff` (dev) | `>=0.17,<1.0` | Linter and formatter | 2026-12-06 |
 | `mypy` (dev) | `>=2.4,<3.0` | Static type checker | 2026-12-06 |

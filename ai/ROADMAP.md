@@ -12,16 +12,13 @@
 ```
 
 ## Now
-- [ ] T-011 Synthetic benchmark generator & evaluator
-  - Goal: Generate synthetic UI screenshots with planted fake PII/credentials/faces and measure Precision, Recall, F1, zero-leak rate, and ms/image.
-  - Files likely touched: `src/pii_redactor/benchmark.py`, `tests/test_benchmark.py`
-  - Done when: Benchmark command prints per-class Precision/Recall/F1 and CPU latency metrics.
+- Presentation documentation (`docs/MODEL_TRAINING_REPORT.md`, `docs/TECHNOLOGY_STACK.md`, `README.md`)
 
 ## Next
-- (none — ready for Colab weights drop-in & optional T-012 HTTP sidecar)
+- Final repo cleanup, audit log (`DIFFS.md`), and handoff
 
 ## Later / ideas
-- [ ] T-012 Optional local FastAPI HTTP sidecar for AI browser agents (requires `fastapi` + `uvicorn` approval in `DEPENDENCIES.md`).
+- [ ] T-013 Optional local FastAPI HTTP sidecar for AI browser agents (requires `fastapi` + `uvicorn` approval in `DEPENDENCIES.md`).
 
 ## Done
 - [x] T-001 Define project purpose, constraints, architecture, and data flow
@@ -36,3 +33,5 @@
 - [x] T-008 Local MediaPipe BlazeFace & QR code detector (`detectors/faces.py`, `detectors/qr.py`, `test_faces_qr.py`, 41/41 tests)
 - [x] T-009 Pixel masking & Zero-Leak Verification pass (`masking.py`, `verifier.py`, `test_masking_verifier.py`, 44/44 tests)
 - [x] T-010 End-to-end pipeline & `pii-redact` CLI (`pipeline.py`, `cli.py`, `test_pipeline_e2e.py`, 48/48 tests)
+- [x] T-011 Synthetic benchmark generator & evaluator (`benchmark.py`, `test_benchmark.py`, 51/51 tests)
+- [x] T-012 Streamlit Interactive Showcase UI (`ui_helpers.py`, `ui_app.py`, `.streamlit/config.toml`, `test_ui_helpers.py`, 55/55 tests)

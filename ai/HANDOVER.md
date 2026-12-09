@@ -3,28 +3,36 @@
 > **What this is:** Living context so a brand-new chat session can continue seamlessly. Overwrite it at the end of every session — it is a *current state*, not a history.
 > **Start of session:** the AI reads this first. **End of session:** the AI rewrites it.
 
-**Last updated:** 2026-12-07 by Gemini 4 Hydrogen
+**Last updated:** 2026-12-10 by Gemini 4 Hydrogen
 
 ## Current goal
-Build the Path 3 (`LayoutLMv3` INT8 ONNX + deterministic core + BlazeFace/QR) local privacy redactor task-by-task using the Pair Programming & Loophole Gate.
+Viva-ready repository with curated Top-6 validation images in `training/yolo/images/` and visual interactive presentation + study guide suite in `docs/`.
 
 ## Where we are
 - Done:
-  - `T-001`–`T-009`: Spec, Python `3.12` env, `models.py`, `prep.py`, pluggable `OCRBackend` + rotated deskewing, deterministic rules/checksums, spatial Label-Neighbor, Colab `LayoutLMv3` script + hybrid corpus, offline `LayoutLMv3Detector` + `PresidioBaselineDetector`, BlazeFace/Haar & Multi-QR, pixel masking & Zero-Leak Verification.
-  - `T-010`: Implemented `RedactionPipeline` + `redact_image` (`pipeline.py` with `auto`/`fast`/`full` modes, cross-layer deduplication preserving visual detections `L-PL2`, 2-pass remediation `L-PL1`, eager `--mode full` bundle check), `pii-redact` Typer CLI (`cli.py` + `pyproject.toml` `[project.scripts]` with `--in-place` overwrite guard `L-PL4`), hardened `label_neighbor.py` against `Key: Value` row leakage below redacted inline labels, and `tests/test_pipeline_e2e.py` (`48/48` tests passing).
-- In progress: Colab `LayoutLMv3` training (user running externally while we build).
+  - `T-001`–`T-012` + Swarm Upgrade (`YOLO26n` ID ONNX `9.45 MB`, `LayoutLMv3` INT8 ONNX `235.68 MB`, `.env` sub-word slicing, cropped zero-leak verification, Streamlit showcase UI).
+  - **Viva Validation Curation (`scripts/select_viva_images.py`, `tests/test_viva_selector.py`):**
+    - Evaluated all `1,119` images (`1,089` `.jpg` + `30` `.tif`) in `training/yolo/images/` using `RedactionPipeline(mode="auto", style="placeholder")` (`876` eligible, `0` errors).
+    - Visually verified and kept only the Top 6 diverse validation images in `training/yolo/images/` (`pii_detection_5q42u_jbbmc_001630.jpg`, `pan_1.8k_jyaxt_000341.jpg`, `adhaar_pan_8i10k_000293.jpg`, `pii_detection_5q42u_jbbmc_001973.jpg`, `pii_detection_5q42u_jbbmc_001770.jpg`, `midv500_000007.tif`), archiving the remaining `1,113` safely in `training/yolo/images_archive/`.
+    - Saved secret-free selection report (`training/yolo/viva_selection_report.json`) and 3-panel previews (`training/yolo/viva_preview/`), and added `.tif`/`.tiff` support to `src/pii_redactor/ui_app.py`.
+  - **Visual Viva Presentation & Study Guide Suite:**
+    - Redesigned `docs/viva_presentation.html` in the clean Notion-editorial light theme (`StudentRank_Presentation.html` style) with 16 slides, custom inline SVG diagrams, interactive rule/mode/Top-6 widgets, Grid Overview (`G`), Viva Notes Drawer (`N`), PDF export, and Fullscreen (`F`) + floating fullscreen controls.
+    - Created `docs/viva_guide.html` (interactive 5-layer visual explorer, CV/math visual cheat-sheet, filterable examiner Q&A flashcards, Top-6 live demo cards), `docs/VIVA_QUESTIONS_AND_ANSWERS.md`, and `docs/PRESENTATION_SCRIPT.md`, cross-linked from `README.md` and `docs/PROJECT_COMPLETE_GUIDE.md`.
+- In progress: None.
 - Blocked: None.
 
 ## Next step (exactly one)
-T-011 Synthetic benchmark generator & evaluator (`ai/ROADMAP.md`) — **remember Rule 0: present feature brief + loopholes to the user BEFORE writing code.**
+Run `uv run streamlit run src/pii_redactor/ui_app.py` (or open `docs/viva_presentation.html` in a browser) for the live viva demonstration using the 6 curated images in `training/yolo/images/`.
 
 ## Files touched last session
-- `src/pii_redactor/__init__.py`, `src/pii_redactor/pipeline.py`, `src/pii_redactor/cli.py`, `src/pii_redactor/detectors/label_neighbor.py`, `pyproject.toml`, `tests/test_pipeline_e2e.py`
-- `ai/ROADMAP.md`, `ai/HANDOVER.md`, `ai/MODELS.md`, `ai/DIFFS.md`, `ai/ROLLBACK.md`
+- `scripts/select_viva_images.py`, `tests/test_viva_selector.py`, `src/pii_redactor/ui_app.py`
+- `docs/viva_presentation.html`, `docs/viva_guide.html`, `docs/VIVA_QUESTIONS_AND_ANSWERS.md`, `docs/PRESENTATION_SCRIPT.md`, `docs/PROJECT_COMPLETE_GUIDE.md`, `README.md`
+- `ai/HANDOVER.md`, `ai/DIFFS.md`, `ai/DECISIONS.md`
+- Gitignored runtime outputs: `training/yolo/images/` (6 kept), `training/yolo/images_archive/` (1,113 moved), `training/yolo/viva_preview/`, `training/yolo/viva_selection_report.json`
 
 ## Gotchas / things to remember
-- `pyproject.toml` added `[project.scripts] pii-redact = "pii_redactor.cli:main"`; run `uv sync --offline` (or `uv run --offline pii-redact ...`) when testing the console script binary directly.
-- Next is `T-011` (`benchmark.py`): measure Precision, Recall, F1 (IoU-matched), Zero-Leak Pass Rate, and p50/p95 ms/image across `fast` vs `full` (`LayoutLMv3`) modes on disjoint holdout screenshots!
+- `training/yolo/` is gitignored; `docs/viva_presentation.html` (Slide 14) and `docs/viva_guide.html` (`#demo`) reference the local Top-6 previews in `../training/yolo/viva_preview/` so dataset photos never enter git history.
+- If you ever need the full 1,119-image validation set restored, move files back from `training/yolo/images_archive/` to `training/yolo/images/`.
 
 ## Open questions for me
-- Ready to begin the **pair programming loophole hunt for `T-011`** (`benchmark.py`) when you are (or plug in `models/pii_ner_onnx/` if Colab finished!).
+- None — ready for viva presentation & live validation demo.

@@ -69,3 +69,10 @@
 - Alternatives rejected: Rotating/un-rotating raster pixels (degrades quality and crops corners) or axis-aligned bounding boxes only (breaks diagonal line grouping).
 - Chosen by: both
 - Status: active
+
+### D-009 — Archive unselected YOLO validation images & keep Top-6 viva previews untracked (2026-12-10)
+- Decision: Move the 1,113 unselected validation images from `training/yolo/images/` to `training/yolo/images_archive/` (keeping only the 6 visually verified winners in `training/yolo/images/`), and keep `viva_preview/` images under gitignored `training/yolo/`.
+- Why: Satisfies live viva validation (only 6 files in `training/yolo/images/`) without destroying the full 1,119-image dataset or violating `ai/CONSTRAINTS.md` against committing raw dataset ID photos.
+- Alternatives rejected: Permanently deleting 1,113 images or committing raw Roboflow/MIDV500 images under `docs/artifacts/`.
+- Chosen by: both
+- Status: active

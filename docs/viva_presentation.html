@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrivacyGate — On-Device Visual PII &amp; Credential Redactor</title>
+  <style>
+    :root {
+      --primary: #0075de;
+      --primary-active: #005bab;
+      --primary-soft: rgba(0, 117, 222, 0.08);
+      --secondary: #213183;
+      --canvas: #ffffff;
+      --canvas-soft: #f6f5f4;
+      --surface: #ffffff;
+      --ink: #000000;
+      --ink-secondary: #31302e;
+      --ink-muted: #615d59;
+      --ink-faint: #a39e98;
+      --hairline: #e6e6e6;
+      --accent-sky: #62aef0;
+      --accent-purple: #d6b6f6;
+      --accent-purple-deep: #391c57;
+      --accent-orange: #dd5b00;
+      --accent-orange-soft: rgba(221, 91, 0, 0.1);
+      --accent-teal: #2a9d99;
+      --accent-teal-soft: rgba(42, 157, 153, 0.1);
+      --accent-green: #1aae39;
+      --accent-green-soft: rgba(26, 174, 57, 0.1);
+      --accent-red: #cf222e;
+      --accent-red-soft: rgba(207, 34, 46, 0.09);
+      --shadow-slide: 0 20px 50px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--canvas-soft);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+
+    /* Top Chrome */
+    .topbar {
+      height: 52px;
+      padding: 0 24px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: relative;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.2px;
+      color: var(--ink);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      color: var(--ink-muted);
+      font-weight: 500;
+      font-size: 13px;
+      padding-left: 10px;
+      border-left: 1px solid var(--hairline);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--canvas-soft);
+      border-color: #d0ceca;
+      color: var(--ink);
+    }
+
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn.active {
+      background: var(--primary-soft);
+      border-color: rgba(0, 117, 222, 0.35);
+      color: var(--primary);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-active);
+      border-color: var(--primary-active);
+      color: #fff;
+    }
+
+    .slide-counter {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      padding: 0 8px;
+      min-width: 58px;
+      text-align: center;
+    }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--canvas-soft);
+      border: 1px solid var(--hairline);
+      color: var(--ink-muted);
+    }
+
+    /* Stage */
+    .stage-wrap {
+      height: calc(100vh - 52px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 26px 22px;
+      position: relative;
+    }
+
+    .deck {
+      width: 100%;
+      max-width: 1260px;
+      aspect-ratio: 16 / 9;
+      max-height: calc(100vh - 96px);
+      position: relative;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      box-shadow: var(--shadow-slide);
+      padding: 32px 42px 26px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .slide.active {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .slide-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--primary);
+      margin-bottom: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slide-title {
+      font-size: clamp(21px, 2.2vw, 29px);
+      font-weight: 700;
+      letter-spacing: -0.65px;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    .slide-subtitle {
+      margin-top: 4px;
+      font-size: clamp(12.5px, 1.1vw, 14.5px);
+      color: var(--ink-muted);
+      line-height: 1.4;
+      max-width: 840px;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .slide-foot {
+      margin-top: 12px;
+      padding-top: 9px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ink-faint);
+      flex-shrink: 0;
+    }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .grid-asym { display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 18px; align-items: stretch; }
+    .grid-asym-rev { display: grid; grid-template-columns: 0.82fr 1.18fr; gap: 18px; align-items: stretch; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .card-soft {
+      background: var(--canvas-soft);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-text {
+      font-size: 12.6px;
+      line-height: 1.48;
+      color: var(--ink-secondary);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2.5px 9px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .pill-blue { background: var(--primary-soft); color: var(--primary); border-color: rgba(0, 117, 222, 0.22); }
+    .pill-teal { background: var(--accent-teal-soft); color: #197471; border-color: rgba(42, 157, 153, 0.26); }
+    .pill-green { background: var(--accent-green-soft); color: #117d28; border-color: rgba(26, 174, 57, 0.26); }
+    .pill-orange { background: var(--accent-orange-soft); color: #b24800; border-color: rgba(221, 91, 0, 0.26); }
+    .pill-purple { background: rgba(214, 182, 246, 0.3); color: var(--accent-purple-deep); border-color: rgba(57, 28, 87, 0.18); }
+    .pill-red { background: var(--accent-red-soft); color: var(--accent-red); border-color: rgba(207, 34, 46, 0.24); }
+    .pill-neutral { background: var(--canvas-soft); color: var(--ink-secondary); border-color: var(--hairline); }
+
+    .kpi-value {
+      font-size: clamp(22px, 2.2vw, 31px);
+      font-weight: 700;
+      letter-spacing: -0.8px;
+      color: var(--ink);
+      line-height: 1.05;
+    }
+
+    .kpi-label {
+      font-size: 11.8px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+
+    ul.clean {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    ul.clean li {
+      font-size: 12.4px;
+      line-height: 1.44;
+      color: var(--ink-secondary);
+      padding-left: 13px;
+      position: relative;
+    }
+
+    ul.clean li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 6.5px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    table.compact {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.8px;
+    }
+
+    table.compact th {
+      text-align: left;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--ink-muted);
+      padding: 6px 9px;
+      border-bottom: 1.5px solid var(--hairline);
+      background: var(--canvas-soft);
+    }
+
+    table.compact td {
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--hairline);
+      color: var(--ink-secondary);
+      vertical-align: top;
+      line-height: 1.35;
+    }
+
+    table.compact tr:last-child td { border-bottom: none; }
+
+    code.inline {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--canvas-soft);
+      border: 1px solid var(--hairline);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--secondary);
+    }
+
+    .formula-box {
+      background: var(--canvas-soft);
+      border: 1px solid var(--hairline);
+      border-left: 3px solid var(--primary);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    /* Hero */
+    .hero-wrap {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 24px;
+      align-items: center;
+      height: 100%;
+    }
+
+    .hero-title {
+      font-size: clamp(30px, 3.2vw, 44px);
+      font-weight: 700;
+      letter-spacing: -1.4px;
+      line-height: 1.05;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+
+    .hero-title span { color: var(--primary); }
+
+    .hero-lead {
+      font-size: clamp(13.5px, 1.25vw, 16px);
+      line-height: 1.5;
+      color: var(--ink-secondary);
+      margin-bottom: 18px;
+      max-width: 580px;
+    }
+
+    .tag-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+
+    /* Interactive widgets */
+    .sim-box {
+      background: var(--canvas-soft);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .sim-controls {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sim-btn {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+
+    .sim-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .bar-track {
+      height: 9px;
+      background: #e9e7e4;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 9999px;
+      transition: width 0.25s ease;
+    }
+
+    .chart-frame {
+      background: var(--canvas-soft);
+      border: 1px solid var(--hairline);
+      border-radius: 9px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chart-frame img {
+      width: 100%;
+      max-height: 225px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .chart-cap {
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: #e8e6e3;
+      z-index: 30;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    /* Floating Fullscreen Exit Pill (shown only in fullscreen) */
+    .fs-exit-bar {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      z-index: 45;
+      display: none;
+      gap: 6px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--hairline);
+      border-radius: 9999px;
+      padding: 4px 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+    }
+
+    body.is-fullscreen .fs-exit-bar,
+    :fullscreen .fs-exit-bar {
+      display: inline-flex;
+    }
+
+    /* Speaker Notes Drawer */
+    .notes-drawer {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(960px, calc(100vw - 48px));
+      background: #1f1e1c;
+      color: #f6f5f4;
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+      z-index: 40;
+      display: none;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .notes-drawer.open { display: block; }
+
+    .notes-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--accent-sky);
+      font-weight: 700;
+    }
+
+    /* Overview Grid Modal */
+    .overview-modal {
+      position: fixed;
+      inset: 52px 0 0 0;
+      background: rgba(246, 245, 244, 0.96);
+      backdrop-filter: blur(8px);
+      z-index: 35;
+      padding: 24px 32px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .overview-modal.open { display: block; }
+
+    .overview-grid {
+      max-width: 1260px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .thumb {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 13px 15px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+      text-align: left;
+      font-family: var(--font-sans);
+    }
+
+    .thumb:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .thumb.current { border: 2px solid var(--primary); background: var(--primary-soft); }
+    .thumb-num { font-size: 11px; font-weight: 700; color: var(--primary); margin-bottom: 3px; }
+    .thumb-title { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-bottom: 3px; }
+    .thumb-desc { font-size: 11.8px; color: var(--ink-muted); line-height: 1.35; }
+
+    /* Fullscreen Mode */
+    body.is-fullscreen .topbar,
+    body.is-fullscreen .progress-track,
+    :fullscreen .topbar,
+    :fullscreen .progress-track {
+      display: none !important;
+    }
+
+    body.is-fullscreen .stage-wrap,
+    :fullscreen .stage-wrap {
+      height: 100vh;
+      padding: 0;
+      background: var(--surface);
+    }
+
+    body.is-fullscreen .deck,
+    :fullscreen .deck {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      max-width: none;
+      max-height: none;
+      aspect-ratio: auto;
+    }
+
+    body.is-fullscreen .slide,
+    :fullscreen .slide {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 36px 52px 28px;
+    }
+
+    /* Print / Export PDF */
+    @page { size: 13.333in 7.5in; margin: 0; }
+
+    @media print {
+      html, body { background: #fff; overflow: visible; height: auto; }
+      .topbar, .progress-track, .notes-drawer, .overview-modal, .fs-exit-bar { display: none !important; }
+      .stage-wrap { height: auto; padding: 0; display: block; }
+      .deck { max-width: none; aspect-ratio: auto; max-height: none; }
+      .slide {
+        position: relative !important;
+        display: flex !important;
+        opacity: 1 !important;
+        transform: none !important;
+        width: 13.333in;
+        height: 7.5in;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+        overflow: hidden;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .hero-wrap, .grid-2, .grid-3, .grid-4, .grid-asym, .grid-asym-rev { grid-template-columns: 1fr; }
+      .slide { padding: 20px; }
+      .brand-sub, .kbd { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">PG</div>
+      <span>PrivacyGate</span>
+      <span class="brand-sub">On-Device Visual PII &amp; Credential Redactor</span>
+    </div>
+    <div class="controls">
+      <a class="btn" href="viva_guide.html" title="Open Visual Study & Viva Guide">Study Guide</a>
+      <button class="btn" id="btn-overview" title="Slide Overview (G)">Grid <span class="kbd">G</span></button>
+      <button class="btn" id="btn-notes" title="Viva & Speaker Notes (N)">Notes <span class="kbd">N</span></button>
+      <button class="btn" id="btn-print" title="Export / Print to PDF">Export PDF</button>
+      <button class="btn" id="btn-fullscreen" title="Fullscreen (F)">Fullscreen <span class="kbd">F</span></button>
+      <span class="slide-counter tabular" id="slide-counter">1 / 16</span>
+      <button class="btn" id="btn-prev" title="Previous Slide (Left Arrow)">&larr; Prev</button>
+      <button class="btn btn-primary" id="btn-next" title="Next Slide (Right Arrow)">Next &rarr;</button>
+    </div>
+  </header>
+
+  <!-- Floating Controls When Fullscreen -->
+  <div class="fs-exit-bar">
+    <button class="btn" id="fs-prev" style="padding:4px 9px;">&larr;</button>
+    <span class="tabular mono" id="fs-counter" style="font-size:11.5px; color:var(--ink-secondary); padding:0 4px;">1 / 16</span>
+    <button class="btn" id="fs-next" style="padding:4px 9px;">&rarr;</button>
+    <button class="btn" id="fs-notes" style="padding:4px 9px;">Notes</button>
+    <button class="btn" id="fs-exit" style="padding:4px 9px;">Exit <span class="kbd">Esc</span></button>
+  </div>
+
+  <!-- Main Stage -->
+  <main class="stage-wrap">
+    <div class="deck" id="deck">
+
+      <!-- SLIDE 1: TITLE -->
+      <section class="slide active" data-title="Title & Executive Overview" data-notes="Open strong: define this as a 100% offline, computer-vision-first privacy gate between image capture and cloud upload. Highlight our 4 core engineering pillars: CV preprocessing + virtual-upright geometry, deterministic checksums + .env value slicing, Colab-trained LayoutLMv3 INT8 + YOLO26n NMS-free ONNX, and irreversible masking with cropped zero-leak verification.">
+        <div class="slide-body">
+          <div class="hero-wrap">
+            <div>
+              <div class="eyebrow">Viva Defense &bull; Computer Vision, Multimodal AI &amp; Privacy</div>
+              <h1 class="hero-title"><span>On-Device Visual PII</span><br />&amp; Credential Redactor</h1>
+              <p class="hero-lead">
+                A <strong>100% offline privacy gate</strong> that detects sensitive text, `.env` secrets, human faces, QR codes,
+                and physical ID card fields <em>before</em> an image ever leaves your device.
+              </p>
+              <div class="tag-row">
+                <span class="pill pill-blue">CV Prep &amp; Virtual-Upright Geometry</span>
+                <span class="pill pill-teal">RapidOCR / Tesseract 5</span>
+                <span class="pill pill-purple">LayoutLMv3 INT8 ONNX (235.7 MB)</span>
+                <span class="pill pill-orange">YOLO26n NMS-Free ONNX (9.45 MB)</span>
+                <span class="pill pill-green">Zero-Leak Verification</span>
+                <span class="pill pill-neutral">0 Cloud Calls</span>
+              </div>
+
+              <!-- Hero Privacy Gate SVG -->
+              <svg viewBox="0 0 580 98" width="100%" height="90" aria-label="Privacy Gate Concept">
+                <defs>
+                  <marker id="arr-hero" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#0075de"/>
+                  </marker>
+                </defs>
+                <rect x="4" y="14" width="142" height="68" rx="9" fill="#fff" stroke="#cf222e" stroke-width="1.5"/>
+                <text x="75" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#cf222e">Raw Screenshot</text>
+                <text x="75" y="60" text-anchor="middle" font-size="10.5" fill="#615d59">IDs &bull; .env &bull; Face &bull; QR</text>
+
+                <line x1="146" y1="48" x2="188" y2="48" stroke="#0075de" stroke-width="2" marker-end="url(#arr-hero)"/>
+
+                <rect x="192" y="8" width="194" height="80" rx="10" fill="rgba(0,117,222,0.08)" stroke="#0075de" stroke-width="1.8"/>
+                <text x="289" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0075de">LOCAL PRIVACY GATE</text>
+                <text x="289" y="52" text-anchor="middle" font-size="10.5" fill="#31302e">4-Layer CV + ONNX + Verify</text>
+                <text x="289" y="70" text-anchor="middle" font-size="10" font-weight="600" fill="#117d28">100% Offline &bull; 0 Network</text>
+
+                <line x1="386" y1="48" x2="428" y2="48" stroke="#1aae39" stroke-width="2" marker-end="url(#arr-hero)"/>
+
+                <rect x="432" y="14" width="144" height="68" rx="9" fill="rgba(26,174,57,0.08)" stroke="#1aae39" stroke-width="1.5"/>
+                <text x="504" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#117d28">Sanitized Output</text>
+                <text x="504" y="60" text-anchor="middle" font-size="10.5" fill="#31302e">&lt;TAG&gt; + Audit JSON</text>
+              </svg>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:11px;">
+              <div class="card-soft">
+                <div class="kpi-value tabular" style="color:var(--primary);">0.9750 F1</div>
+                <div class="kpi-label"><strong>LayoutLMv3 INT8 ONNX</strong> on 200-image disjoint holdout (+0.9599 vs 0.0151 baseline; 98.55% parity)</div>
+              </div>
+              <div class="grid-2" style="gap:11px;">
+                <div class="card">
+                  <div class="kpi-value tabular" style="color:var(--accent-orange);">0.6428</div>
+                  <div class="kpi-label"><strong>YOLO26n mAP@50</strong> (vs 0.0099 zero-shot; 77.15 ms CPU)</div>
+                </div>
+                <div class="card">
+                  <div class="kpi-value tabular" style="color:var(--accent-teal);">85.71%</div>
+                  <div class="kpi-label"><strong>Pixel Coverage</strong> in <code class="inline">full</code> mode (0.8810 T-011 F1)</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="kpi-value tabular" style="color:var(--accent-green);">0 Leaked Strings</div>
+                <div class="kpi-label">Pydantic <code class="inline">extra="forbid"</code> audit log + <code class="inline">repr=False</code> memory guards + Zero-Leak pass</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Controls: <span class="kbd">&larr;</span> <span class="kbd">&rarr;</span> Navigate &bull; <span class="kbd">F</span> Fullscreen &bull; <span class="kbd">N</span> Viva Notes &bull; <span class="kbd">G</span> Slide Grid</span>
+          <span class="tabular">Slide 01 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: PROBLEM STATEMENT -->
+      <section class="slide" data-title="Why Existing Approaches Leak" data-notes="Explain why naive solutions fail: (1) text regex/NER is blind to faces, QR codes, and rotated ID photos; (2) cloud redactors leak the raw secret before masking; (3) blurring text is often reversible; (4) whole-token masking destroys debugging context like GITHUB_CLIENT_SECRET=.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">01 &bull; Problem Statement</div>
+            <h2 class="slide-title">Why Screenshots &amp; Photos Leak Secrets to Cloud AI</h2>
+            <p class="slide-subtitle">Developers and users routinely paste KYC portals, `.env` dumps, and ID photos into LLMs—where naive filters fail across 4 predictable vectors.</p>
+          </div>
+          <span class="pill pill-red">4 Failure Modes</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card" style="border-left: 3px solid var(--primary);">
+              <div class="card-title">
+                <span>1. Text-Only Regex &amp; NER Are Pixel-Blind</span>
+                <span class="pill pill-blue">CV Gap</span>
+              </div>
+              <p class="card-text">
+                1D string matchers cannot see <strong>human faces</strong>, <strong>UPI/Aadhaar QR codes</strong>, handwritten signatures,
+                rotated smartphone photos, or icon-only password fields (<code class="inline">[*] xK9#mP2q</code>).
+              </p>
+            </div>
+            <div class="card" style="border-left: 3px solid var(--accent-red);">
+              <div class="card-title">
+                <span>2. Cloud Redaction Leaks First</span>
+                <span class="pill pill-red">Trust Violation</span>
+              </div>
+              <p class="card-text">
+                Sending a raw screenshot to a remote Vision LLM or cloud DLP API to redact it exposes Aadhaar numbers, PANs,
+                and production keys off-device before masking even begins.
+              </p>
+            </div>
+            <div class="card" style="border-left: 3px solid var(--accent-orange);">
+              <div class="card-title">
+                <span>3. Gaussian Blur on UI Text Is Reversible</span>
+                <span class="pill pill-orange">Weak Masking</span>
+              </div>
+              <p class="card-text">
+                Crisp anti-aliased terminal and browser fonts retain deterministic width and edge signatures under mild blur or
+                semi-transparent overlays—allowing deblurring or dictionary attacks.
+              </p>
+            </div>
+            <div class="card" style="border-left: 3px solid var(--accent-teal);">
+              <div class="card-title">
+                <span>4. Whole-Token Blackout Breaks Debugging</span>
+                <span class="pill pill-teal">Context Loss</span>
+              </div>
+              <p class="card-text">
+                Masking an entire <code class="inline">GITHUB_CLIENT_SECRET=ghp_...</code> token hides the key name, so cloud coding
+                assistants cannot tell which environment variable is missing or misconfigured.
+              </p>
+            </div>
+          </div>
+          <div class="card-soft" style="margin-top:14px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
+            <span style="font-size:12.6px; color:var(--ink-secondary);">
+              <strong>Core Design Thesis:</strong> Enforce an offline <strong>CV + Multimodal + Deterministic Privacy Gate</strong> on-device,
+              preserving non-sensitive context (<code class="inline">KEY=</code> + <code class="inline">&lt;TAG&gt;</code>) while destroying 100% of sensitive pixels.
+            </span>
+            <span class="pill pill-green">Local-First Gate</span>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Motivation &amp; Failure Analysis</span>
+          <span class="tabular">Slide 02 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: THREAT MODEL & INVARIANTS -->
+      <section class="slide" data-title="Threat Model & Security Invariants" data-notes="Highlight ai/CONSTRAINTS.md and src/pii_redactor/models.py. Examiners love hearing how safety is enforced structurally: Detection and RedactionAuditLog literally forbid text fields via Pydantic extra='forbid', WordBox/TextLine mask repr, and black/placeholder boxes overwrite 100% of RGB pixels.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">02 &bull; Security Architecture</div>
+            <h2 class="slide-title">Non-Negotiable Privacy &amp; Data Contract Invariants</h2>
+            <p class="slide-subtitle">Hard guarantees enforced in <code class="inline">src/pii_redactor/models.py</code> and <code class="inline">ai/CONSTRAINTS.md</code>—even during crashes or unit-test failures.</p>
+          </div>
+          <span class="pill pill-green">Zero Raw PII Logs</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-asym">
+            <div class="card">
+              <div class="card-title">Trust Boundary &amp; Memory Isolation Diagram</div>
+              <svg viewBox="0 0 600 280" width="100%" height="260" aria-label="Security Invariants Diagram">
+                <defs>
+                  <marker id="arr-s3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#615d59"/>
+                  </marker>
+                </defs>
+                <!-- Ephemeral zone -->
+                <rect x="12" y="14" width="275" height="252" rx="10" fill="rgba(221,91,0,0.06)" stroke="#dd5b00" stroke-dasharray="5 4"/>
+                <text x="26" y="36" font-size="11.5" font-weight="700" fill="#b24800">EPHEMERAL IN-MEMORY ZONE</text>
+                <rect x="26" y="52" width="246" height="58" rx="8" fill="#fff" stroke="#e6e6e6"/>
+                <text x="38" y="74" font-size="12" font-weight="700" fill="#000">WordBox &amp; TextLine</text>
+                <text x="38" y="94" font-size="10.5" fill="#615d59">text = Field(repr=False) &bull; len() only in __repr__</text>
+
+                <rect x="26" y="124" width="246" height="58" rx="8" fill="#fff" stroke="#e6e6e6"/>
+                <text x="38" y="146" font-size="12" font-weight="700" fill="#000">PreparedImage (40 MP Cap)</text>
+                <text x="38" y="166" font-size="10.5" fill="#615d59">EXIF transpose + alpha flatten + scale_x/y</text>
+
+                <rect x="26" y="196" width="246" height="54" rx="8" fill="#fff" stroke="#cf222e"/>
+                <text x="38" y="218" font-size="12" font-weight="700" fill="#cf222e">0 Outbound Network Calls</text>
+                <text x="38" y="236" font-size="10.5" fill="#615d59">No cloud SDKs &bull; Streamlit telemetry disabled</text>
+
+                <!-- Barrier -->
+                <line x1="305" y1="22" x2="305" y2="258" stroke="#0075de" stroke-width="2.5"/>
+                <rect x="275" y="120" width="60" height="24" rx="12" fill="#0075de"/>
+                <text x="305" y="136" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">GATE</text>
+
+                <!-- Persistent safe zone -->
+                <rect x="323" y="14" width="265" height="252" rx="10" fill="rgba(26,174,57,0.06)" stroke="#1aae39"/>
+                <text x="337" y="36" font-size="11.5" font-weight="700" fill="#117d28">SAFE PERSISTENT OUTPUTS</text>
+
+                <rect x="337" y="52" width="236" height="68" rx="8" fill="#fff" stroke="#e6e6e6"/>
+                <text x="349" y="74" font-size="12" font-weight="700" fill="#000">Detection &amp; RedactionAuditLog</text>
+                <text x="349" y="93" font-size="10.5" fill="#31302e">frozen=True, extra="forbid" (NO text field)</text>
+                <text x="349" y="109" font-size="10.5" fill="#615d59">Category, method, box, conf, timings, pass/fail</text>
+
+                <rect x="337" y="134" width="236" height="58" rx="8" fill="#fff" stroke="#e6e6e6"/>
+                <text x="349" y="156" font-size="12" font-weight="700" fill="#000">Irreversible Pixel Destruction</text>
+                <text x="349" y="176" font-size="10.5" fill="#615d59">Opaque &lt;TAG&gt; / (0,0,0) + 6x6 face blur</text>
+
+                <rect x="337" y="206" width="236" height="44" rx="8" fill="#fff" stroke="#1aae39"/>
+                <text x="349" y="226" font-size="11.5" font-weight="700" fill="#117d28">CLI Safety (--in-place guard)</text>
+                <text x="349" y="241" font-size="10.5" fill="#615d59">Refuses overwrite; Exit 1 on residual leak</text>
+              </svg>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="card-soft">
+                <div class="card-title">18 Supported Categories (<code class="inline">DetectionType</code>)</div>
+                <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">
+                  <span class="pill pill-blue">AADHAAR</span>
+                  <span class="pill pill-blue">PAN</span>
+                  <span class="pill pill-blue">CREDIT_CARD</span>
+                  <span class="pill pill-blue">DRIVING_LICENSE</span>
+                  <span class="pill pill-blue">PASSPORT</span>
+                  <span class="pill pill-blue">DOB</span>
+                  <span class="pill pill-orange">API_KEY</span>
+                  <span class="pill pill-orange">PASSWORD</span>
+                  <span class="pill pill-orange">PIN / CVV</span>
+                  <span class="pill pill-teal">EMAIL / PHONE</span>
+                  <span class="pill pill-purple">PERSON / ORG / ADDRESS</span>
+                  <span class="pill pill-green">FACE / SIGNATURE / QR_CODE</span>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-title">Why This Matters in a Viva</div>
+                <ul class="clean">
+                  <li>Even if an unhandled exception prints a <code class="inline">TextLine</code> object, raw secrets never appear in tracebacks.</li>
+                  <li><code class="inline">RedactionAuditLog</code> proves compliance without storing PII.</li>
+                  <li>3 execution modes (<code class="inline">auto</code>, <code class="inline">fast</code>, <code class="inline">full</code>) adapt cleanly to available ONNX bundles.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Strict Pydantic Contracts &amp; Offline Execution</span>
+          <span class="tabular">Slide 03 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: END-TO-END ARCHITECTURE -->
+      <section class="slide" data-title="4-Layer End-to-End Architecture" data-notes="Walk left-to-right across the 4-layer SVG: Layer 0 Prep feeds Layer 1 OCR + Line Builder and Layer 3 Visual detectors directly. Layers 2A (math/regex), 2B (label-neighbor .env slicing), 3A (LayoutLMv3), and 3B (YOLO26 + BlazeFace + Multi-QR) feed Layer 4 priority deduplication, masking, and zero-leak verification.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">03 &bull; System Architecture</div>
+            <h2 class="slide-title">End-to-End 4-Layer Local Privacy Pipeline</h2>
+            <p class="slide-subtitle">Orchestrated by <code class="inline">RedactionPipeline.redact()</code> combining CV preprocessing, geometric OCR, deterministic rules, multimodal AI, and verification.</p>
+          </div>
+          <span class="pill pill-blue">pipeline.py</span>
+        </div>
+        <div class="slide-body">
+          <svg viewBox="0 0 1160 390" width="100%" height="370" aria-label="4-Layer Architecture Diagram">
+            <defs>
+              <marker id="arr-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#615d59"/>
+              </marker>
+            </defs>
+
+            <!-- Column 1: Input & Layer 0 -->
+            <rect x="12" y="24" width="180" height="72" rx="10" fill="#f6f5f4" stroke="#d0ceca"/>
+            <text x="102" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#000">Input Image</text>
+            <text x="102" y="74" text-anchor="middle" font-size="11" fill="#615d59">Path / Bytes / RGB Array</text>
+
+            <rect x="12" y="132" width="180" height="145" rx="10" fill="rgba(0,117,222,0.07)" stroke="#0075de" stroke-width="1.6"/>
+            <text x="102" y="158" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0075de">Layer 0: Prep</text>
+            <text x="102" y="176" text-anchor="middle" font-size="10.5" fill="#31302e">prep.py (&le;40 MP Guard)</text>
+            <text x="26" y="198" font-size="10.5" fill="#31302e">&bull; EXIF transpose</text>
+            <text x="26" y="216" font-size="10.5" fill="#31302e">&bull; Alpha &rarr; white flatten</text>
+            <text x="26" y="234" font-size="10.5" fill="#31302e">&bull; Cond. 2x bicubic upscale</text>
+            <text x="26" y="252" font-size="10.5" fill="#31302e">&bull; Luma&lt;90 &rarr; LAB CLAHE</text>
+
+            <line x1="102" y1="96" x2="102" y2="130" stroke="#615d59" stroke-width="1.6" marker-end="url(#arr-arch)"/>
+
+            <!-- Column 2: Layer 1 OCR -->
+            <rect x="234" y="52" width="210" height="162" rx="10" fill="rgba(42,157,153,0.08)" stroke="#2a9d99" stroke-width="1.6"/>
+            <text x="339" y="78" text-anchor="middle" font-size="12.5" font-weight="700" fill="#197471">Layer 1: OCR + Geometry</text>
+            <text x="339" y="96" text-anchor="middle" font-size="10.5" fill="#31302e">ocr/rapidocr_backend.py &amp; line_builder.py</text>
+            <text x="248" y="118" font-size="10.5" fill="#31302e">&bull; RapidOCR (BGR) / Tesseract 5</text>
+            <text x="248" y="136" font-size="10.5" fill="#31302e">&bull; Dark-mode merge (IoU/contain)</text>
+            <text x="248" y="154" font-size="10.5" fill="#31302e">&bull; 15&deg; angle buckets &amp; -&theta; projection</text>
+            <text x="248" y="172" font-size="10.5" fill="#31302e">&bull; Column-gap split &rarr; TextLine</text>
+            <text x="248" y="190" font-size="10.5" fill="#31302e">&bull; CharSpan &harr; WordBox mapping</text>
+
+            <line x1="192" y1="185" x2="232" y2="145" stroke="#615d59" stroke-width="1.6" marker-end="url(#arr-arch)"/>
+
+            <!-- Column 3: Parallel Detectors -->
+            <rect x="490" y="14" width="295" height="84" rx="10" fill="#fff" stroke="#2a9d99" stroke-width="1.5"/>
+            <text x="504" y="36" font-size="12" font-weight="700" fill="#197471">Layer 2A: Deterministic Math &amp; Regex</text>
+            <text x="504" y="54" font-size="10.5" fill="#31302e">Verhoeff D5 (Aadhaar) &bull; Luhn + IIN (Cards)</text>
+            <text x="504" y="71" font-size="10.5" fill="#31302e">PAN &bull; Email &bull; Phone &bull; Prefixes &bull; Entropy &ge;3.7</text>
+            <text x="504" y="86" font-size="10" fill="#615d59">80% real-digit ratio guard (&lt;1 ms)</text>
+
+            <rect x="490" y="108" width="295" height="82" rx="10" fill="#fff" stroke="#dd5b00" stroke-width="1.5"/>
+            <text x="504" y="130" font-size="12" font-weight="700" fill="#b24800">Layer 2B: Label-Neighbor &amp; .env Slicing</text>
+            <text x="504" y="148" font-size="10.5" fill="#31302e">Sub-word (u&#770;, v&#770;) slicing after = / : (_SECRET, _KEY)</text>
+            <text x="504" y="165" font-size="10.5" fill="#31302e">URL password mask (user:PASS@host)</text>
+            <text x="504" y="180" font-size="10" fill="#615d59">Right / Below search with row-field bleed guard</text>
+
+            <rect x="490" y="200" width="295" height="84" rx="10" fill="rgba(214,182,246,0.2)" stroke="#391c57" stroke-width="1.5"/>
+            <text x="504" y="222" font-size="12" font-weight="700" fill="#391c57">Layer 3A: Multimodal AI (LayoutLMv3)</text>
+            <text x="504" y="240" font-size="10.5" fill="#31302e">INT8 ONNX (235.68 MB) + Rust tokenizers</text>
+            <text x="504" y="257" font-size="10.5" fill="#31302e">Text + [0..1000] Box + 224&sup2; Visual Patch</text>
+            <text x="504" y="272" font-size="10" fill="#615d59">Fallback: Presidio/spaCy &rarr; fast</text>
+
+            <rect x="490" y="294" width="295" height="82" rx="10" fill="rgba(221,91,0,0.08)" stroke="#dd5b00" stroke-width="1.6"/>
+            <text x="504" y="316" font-size="12" font-weight="700" fill="#b24800">Layer 3B: Visual CV Detectors</text>
+            <text x="504" y="334" font-size="10.5" fill="#31302e">YOLO26n NMS-Free ONNX (9.45 MB, 77 ms)</text>
+            <text x="504" y="351" font-size="10.5" fill="#31302e">MediaPipe BlazeFace / Haar Cascade Fallback</text>
+            <text x="504" y="366" font-size="10" fill="#615d59">OpenCV Multi-QR (normal + dark inverted)</text>
+
+            <!-- Connectors into detectors -->
+            <line x1="444" y1="98" x2="488" y2="56" stroke="#615d59" stroke-width="1.5" marker-end="url(#arr-arch)"/>
+            <line x1="444" y1="128" x2="488" y2="148" stroke="#615d59" stroke-width="1.5" marker-end="url(#arr-arch)"/>
+            <line x1="444" y1="168" x2="488" y2="236" stroke="#615d59" stroke-width="1.5" marker-end="url(#arr-arch)"/>
+            <path d="M 192 245 C 270 335, 360 338, 488 338" fill="none" stroke="#0075de" stroke-width="1.6" marker-end="url(#arr-arch)"/>
+            <text x="339" y="328" text-anchor="middle" font-size="10" font-weight="600" fill="#0075de">Direct RGB pixels (no OCR needed)</text>
+
+            <!-- Column 4: Layer 4 -->
+            <rect x="836" y="42" width="310" height="238" rx="10" fill="rgba(26,174,57,0.07)" stroke="#1aae39" stroke-width="1.7"/>
+            <text x="991" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="#117d28">Layer 4: Dedup, Mask &amp; Verify</text>
+            <text x="852" y="94" font-size="11" font-weight="700" fill="#000">1. Priority Deduplication</text>
+            <text x="852" y="111" font-size="10.5" fill="#31302e">Text vs Visual separation (L-PL2)</text>
+
+            <text x="852" y="138" font-size="11" font-weight="700" fill="#000">2. Irreversible Pixel Masking</text>
+            <text x="852" y="155" font-size="10.5" fill="#31302e">&lt;TAG&gt; Slate Badge or Solid Black (0,0,0)</text>
+            <text x="852" y="171" font-size="10.5" fill="#31302e">Faces: 6x6 pixelate + Gaussian blur</text>
+
+            <text x="852" y="198" font-size="11" font-weight="700" fill="#000">3. Zero-Leak Verification</text>
+            <text x="852" y="215" font-size="10.5" fill="#31302e">Fast cropped ROIs (or --strict-verify)</text>
+            <text x="852" y="231" font-size="10.5" fill="#31302e">+ 10px padding remediation pass (L-PL1)</text>
+            <text x="852" y="256" font-size="10.5" font-weight="700" fill="#117d28">Output: Sanitized RGB + Audit JSON</text>
+
+            <line x1="785" y1="56" x2="834" y2="92" stroke="#615d59" stroke-width="1.5" marker-end="url(#arr-arch)"/>
+            <line x1="785" y1="148" x2="834" y2="148" stroke="#615d59" stroke-width="1.5" marker-end="url(#arr-arch)"/>
+            <line x1="785" y1="242" x2="834" y2="195" stroke="#615d59" stroke-width="1.5" marker-end="url(#arr-arch)"/>
+            <line x1="785" y1="336" x2="834" y2="232" stroke="#615d59" stroke-width="1.5" marker-end="url(#arr-arch)"/>
+
+            <rect x="836" y="302" width="310" height="62" rx="10" fill="#f6f5f4" stroke="#e6e6e6"/>
+            <text x="991" y="326" text-anchor="middle" font-size="11.5" font-weight="700" fill="#000">Execution Modes</text>
+            <text x="991" y="346" text-anchor="middle" font-size="10.5" fill="#31302e">fast (rules+vis) | auto (resilient) | full (requires ONNX)</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Every layer maps detections back to original pixel coordinates</span>
+          <span class="tabular">Slide 04 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: LAYER 0 CV PREPROCESSING -->
+      <section class="slide" data-title="Layer 0: CV Preprocessing & Outer Rounding" data-notes="Explain why prep.py is real computer vision engineering: EXIF normalization fixes rotated phone camera headers, alpha compositing avoids dark-text-on-transparent PNG failures, conditional 2x bicubic upscaling rescues 10px fonts, LAB CLAHE boosts dark UIs, and floor/ceil outer rounding ensures zero unmasked pixel edges.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">04 &bull; Layer 0 &mdash; Computer Vision Preprocessing</div>
+            <h2 class="slide-title">Trustworthy Pixels &amp; Conservative Outer Rounding</h2>
+            <p class="slide-subtitle">Normalizing orientation, transparency, scale, and dark-mode contrast before OCR while preserving exact pixel-level round-trip geometry.</p>
+          </div>
+          <span class="pill pill-blue">src/pii_redactor/prep.py</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">
+                <span>1. Normalization &amp; Conditional Upscaling</span>
+                <span class="pill pill-blue">INTER_CUBIC</span>
+              </div>
+              <ul class="clean" style="margin-top:6px;">
+                <li><strong>40 MP Bomb Guard:</strong> Rejects images above <code class="inline">40,000,000</code> pixels.</li>
+                <li><strong>EXIF + Alpha Flatten:</strong> <code class="inline">exif_transpose()</code> fixes portrait headers; <code class="inline">RGBA/LA/P</code> flattens onto opaque white <code class="inline">(255,255,255)</code>.</li>
+                <li><strong>Conditional 2x Upscale:</strong> Triggers when <code class="inline">orig_w &lt; 1400</code> or <code class="inline">min(w,h) &lt; 1200</code> (capped at <code class="inline">2800px</code> long edge).</li>
+                <li><strong>Dark-Mode Variant:</strong> If <code class="inline">median_luma &lt; 90</code>, inverts RGB and runs <strong>CLAHE</strong> (<code class="inline">clipLimit=2.0, tile=8x8</code>) on the <strong>LAB L</strong> channel.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>2. Conservative Outer Rounding (<code class="inline">from_unscaled</code>)</span>
+                <span class="pill pill-teal">Zero Edge Clip</span>
+              </div>
+              <p class="card-text" style="margin-bottom:8px;">
+                Naive <code class="inline">round()</code> when downscaling OCR boxes back by <code class="inline">scale_x, scale_y</code> can leave 1px of a digit exposed outside the mask.
+                <code class="inline">BoundingBox.from_unscaled()</code> always rounds <strong>outward</strong>:
+              </p>
+              <svg viewBox="0 0 460 155" width="100%" height="145" aria-label="Conservative Outer Rounding">
+                <rect x="18" y="18" width="424" height="120" rx="8" fill="#f6f5f4" stroke="#e6e6e6"/>
+                <!-- Pixel grid hint -->
+                <rect x="110" y="42" width="230" height="68" fill="rgba(207,34,46,0.12)" stroke="#cf222e" stroke-dasharray="4 3" stroke-width="1.5"/>
+                <rect x="96" y="34" width="258" height="84" fill="rgba(0,117,222,0.09)" stroke="#0075de" stroke-width="2"/>
+                <text x="225" y="72" text-anchor="middle" font-size="14" font-weight="700" font-family="monospace" fill="#000">4532 8910 2231</text>
+                <text x="225" y="94" text-anchor="middle" font-size="10.5" fill="#cf222e">Red dashed = fractional unscaled box</text>
+                <text x="96" y="28" font-size="10.5" font-weight="700" fill="#0075de">floor(x / scale) &larr; Outer Mask</text>
+                <text x="260" y="131" font-size="10.5" font-weight="700" fill="#0075de">ceil((x+w) / scale) &rarr;</text>
+              </svg>
+              <div class="formula-box" style="margin-top:6px;">
+                x1 = floor(x / sx), y1 = floor(y / sy) | x2 = ceil((x+w) / sx), y2 = ceil((y+h) / sy)
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Dark-mode dual-pass OCR merges primary + CLAHE results via IoU &ge; 0.50 or containment &ge; 0.85</span>
+          <span class="tabular">Slide 05 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: LAYER 1 ORIENTED GEOMETRY -->
+      <section class="slide" data-title="Layer 1: Oriented OCR & Virtual-Upright Lines" data-notes="Explain why y-sorting fails on tilted ID photos and multi-column forms. build_lines() clusters words by circular angle buckets (15 deg), projects vertices mathematically by -theta into virtual-upright space, groups rows by >=50% vertical overlap, and splits across horizontal column gaps.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">05 &bull; Layer 1 &mdash; Geometric Line Reconstruction</div>
+            <h2 class="slide-title">Oriented Polygons &rarr; Virtual-Upright TextLines</h2>
+            <p class="slide-subtitle">Handling rotated phone photos and multi-column tables cleanly in <code class="inline">ocr/line_builder.py</code> without blurry raster rotation.</p>
+          </div>
+          <span class="pill pill-teal">D-008 &bull; Reading Basis (u&#770;, v&#770;)</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-asym">
+            <div class="card">
+              <div class="card-title">Virtual-Upright <code class="inline">-&theta;</code> Projection &amp; Column Splitting</div>
+              <svg viewBox="0 0 600 250" width="100%" height="238" aria-label="Virtual Upright Geometry">
+                <defs>
+                  <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#0075de"/>
+                  </marker>
+                </defs>
+                <!-- Left: Tilted image space -->
+                <rect x="10" y="14" width="245" height="220" rx="9" fill="#f6f5f4" stroke="#e6e6e6"/>
+                <text x="132" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#31302e">Tilted Photo Space (&theta; &approx; -18&deg;)</text>
+                <g transform="rotate(-16 130 130)">
+                  <rect x="42" y="88" width="84" height="24" rx="4" fill="#fff" stroke="#dd5b00" stroke-width="1.5"/>
+                  <text x="84" y="104" text-anchor="middle" font-size="10.5" font-weight="600" fill="#000">PAN No:</text>
+                  <rect x="136" y="88" width="94" height="24" rx="4" fill="#fff" stroke="#dd5b00" stroke-width="1.5"/>
+                  <text x="183" y="104" text-anchor="middle" font-size="10.5" font-weight="600" fill="#000">ABCDE1234F</text>
+                  <rect x="42" y="138" width="188" height="24" rx="4" fill="#fff" stroke="#2a9d99" stroke-width="1.5"/>
+                  <text x="136" y="154" text-anchor="middle" font-size="10.5" fill="#31302e">Col 1 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Col 2</text>
+                </g>
+                <text x="132" y="220" text-anchor="middle" font-size="10" fill="#cf222e">Naive y-sort scrambles reading order!</text>
+
+                <!-- Arrow -->
+                <line x1="262" y1="124" x2="318" y2="124" stroke="#0075de" stroke-width="2" marker-end="url(#arr-g)"/>
+                <text x="290" y="112" text-anchor="middle" font-size="10" font-weight="700" fill="#0075de">Rotate -&theta;</text>
+
+                <!-- Right: Virtual upright -->
+                <rect x="325" y="14" width="265" height="220" rx="9" fill="rgba(0,117,222,0.05)" stroke="#0075de"/>
+                <text x="457" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0075de">Virtual-Upright (x', y') Space</text>
+
+                <rect x="342" y="64" width="102" height="28" rx="5" fill="#fff" stroke="#1aae39" stroke-width="1.5"/>
+                <text x="393" y="82" text-anchor="middle" font-size="10.5" font-weight="600" fill="#000">PAN No:</text>
+                <rect x="452" y="64" width="120" height="28" rx="5" fill="#fff" stroke="#1aae39" stroke-width="1.5"/>
+                <text x="512" y="82" text-anchor="middle" font-size="10.5" font-weight="600" fill="#000">ABCDE1234F</text>
+                <text x="457" y="106" text-anchor="middle" font-size="10" fill="#117d28">Merged into 1 TextLine (y-overlap &ge; 0.5)</text>
+
+                <rect x="342" y="142" width="84" height="28" rx="5" fill="#fff" stroke="#2a9d99" stroke-width="1.5"/>
+                <text x="384" y="160" text-anchor="middle" font-size="10.5" fill="#000">Col 1</text>
+                <line x1="432" y1="136" x2="480" y2="176" stroke="#cf222e" stroke-dasharray="3 2"/>
+                <text x="456" y="158" text-anchor="middle" font-size="9.5" font-weight="700" fill="#cf222e">GAP SPLIT</text>
+                <rect x="488" y="142" width="84" height="28" rx="5" fill="#fff" stroke="#2a9d99" stroke-width="1.5"/>
+                <text x="530" y="160" text-anchor="middle" font-size="10.5" fill="#000">Col 2</text>
+                <text x="457" y="190" text-anchor="middle" font-size="10" fill="#615d59">Gap &gt; max(24px, 2&middot;h) stays 2 lines</text>
+              </svg>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:11px;">
+              <div class="card-soft">
+                <div class="card-title">4-Step Pipeline in <code class="inline">build_lines()</code></div>
+                <ul class="clean" style="margin-top:4px;">
+                  <li><strong>1. Circular Buckets:</strong> Cluster baseline angles <code class="inline">atan2(dy, dx)</code> within <code class="inline">15&deg;</code> using weighted circular mean.</li>
+                  <li><strong>2. Orthonormal Basis:</strong> Resolve <code class="inline">(u&#770;, v&#770;)</code> from char centroids; reverse <code class="inline">char_polygons</code> only when <code class="inline">text_cls("180") &ge; 0.92</code>.</li>
+                  <li><strong>3. Row + Gap Split:</strong> Sort <code class="inline">x'</code>; split across wide column gaps so unrelated table columns never merge.</li>
+                  <li><strong>4. <code class="inline">CharSpan</code> Mapping:</strong> Every character index maps cleanly back to its <code class="inline">WordBox</code>.</li>
+                </ul>
+              </div>
+              <div class="formula-box">
+                x' = x cos(&theta;) + y sin(&theta;)<br/>
+                y' = -x sin(&theta;) + y cos(&theta;)
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Preserves exact oriented 4-corner polygons for tight diagonal masking</span>
+          <span class="tabular">Slide 06 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: LAYER 2A DETERMINISTIC RULES -->
+      <section class="slide" data-title="Layer 2A: Deterministic Math & Guards" data-notes="Use the interactive rule demo to show why mathematical checksums + false-positive guards outperform naive regex: Verhoeff D5 catches 100% of single/transposition errors in Aadhaar, Luhn + IIN/context avoids flagging timestamps, and the 80% real-digit ratio stops normalizing normal English words like 'BOSSLESS'.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">06 &bull; Layer 2A &mdash; Deterministic Checksums &amp; Entropy</div>
+            <h2 class="slide-title">Sub-Millisecond Math Rules with False-Positive Guards</h2>
+            <p class="slide-subtitle">High-precision validation in <code class="inline">checksums.py</code> and <code class="inline">patterns.py</code> combining algebraic checksums, OCR typo tolerance, and Shannon entropy.</p>
+          </div>
+          <span class="pill pill-green">&lt; 1 ms Execution</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-asym-rev">
+            <div class="sim-box">
+              <div style="font-size:12.5px; font-weight:700; color:var(--ink); margin-bottom:8px;">
+                Interactive Rule &amp; Guard Inspector (Click Scenario)
+              </div>
+              <div class="sim-controls" id="rule-controls">
+                <button class="sim-btn active" data-rule="aadhaar">Aadhaar Verhoeff</button>
+                <button class="sim-btn" data-rule="bossless">"BOSSLESS" Guard</button>
+                <button class="sim-btn" data-rule="card">Luhn + IIN</button>
+                <button class="sim-btn" data-rule="entropy">Entropy Secret</button>
+              </div>
+              <div class="card" style="padding:12px 14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <code class="inline" id="rule-input" style="font-size:12px;">4912 3049 8812 (O->0)</code>
+                  <span class="pill pill-green" id="rule-badge">VERHOEFF VALID</span>
+                </div>
+                <p class="card-text" id="rule-desc">
+                  Starts with 2&ndash;9, &ge;80% genuine ASCII digits, and satisfies Verhoeff D5 check digit (catches 100% of single-digit &amp; adjacent transposition errors).
+                </p>
+                <div style="margin-top:8px; font-size:11px; color:var(--ink-muted); display:flex; justify-content:space-between;">
+                  <span>Method: <strong id="rule-method" style="color:var(--ink);">verhoeff</strong></span>
+                  <span>Confidence: <strong id="rule-conf" style="color:var(--primary);">0.99</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Priority Rule Stack (<code class="inline">patterns.py</code>)</div>
+              <table class="compact">
+                <thead>
+                  <tr><th>Priority</th><th>Category / Method</th><th>Rule &amp; Guard</th><th>Conf</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>1</strong></td><td><code class="inline">API_KEY</code> (<code class="inline">api_key_prefix</code>)</td><td><code class="inline">sk-</code>, <code class="inline">gh[pousr]_</code>, <code class="inline">AIza</code>, <code class="inline">AKIA</code>, JWT <code class="inline">eyJ...</code>, <code class="inline">Bearer</code></td><td class="tabular">0.99</td></tr>
+                  <tr><td><strong>2</strong></td><td><code class="inline">AADHAAR</code> (<code class="inline">verhoeff</code>)</td><td>12 digits (<code class="inline">[2-9]</code>), 80% real-digit ratio, <code class="inline">D5</code> table check</td><td class="tabular">0.99</td></tr>
+                  <tr><td><strong>3</strong></td><td><code class="inline">CREDIT_CARD</code> (<code class="inline">luhn</code>)</td><td>13&ndash;19 digits + Luhn + (grouping | IIN | card keyword)</td><td class="tabular">0.98</td></tr>
+                  <tr><td><strong>4</strong></td><td><code class="inline">PAN</code> (<code class="inline">pan_regex</code>)</td><td><code class="inline">[A-Z]{3}[ABCFGHLJPT][A-Z][0-9..]{4}[A-Z]</code> (75% digits)</td><td class="tabular">0.97</td></tr>
+                  <tr><td><strong>5&ndash;6</strong></td><td><code class="inline">EMAIL</code> / <code class="inline">PHONE</code></td><td>Standard RFC-like email (excl. <code class="inline">u:p@h</code>) &amp; IN/Intl phone</td><td class="tabular">0.94+</td></tr>
+                  <tr><td><strong>7</strong></td><td><code class="inline">API_KEY</code> (<code class="inline">high_entropy</code>)</td><td>Mixed alpha+digit, non-URL/UUID, Shannon <code class="inline">H(X) &ge; 3.7</code></td><td class="tabular">0.88</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Verhoeff D5 &amp; Luhn guards eliminate random order-ID / timestamp false positives</span>
+          <span class="tabular">Slide 07 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: LAYER 2B .ENV VALUE SLICING -->
+      <section class="slide" data-title="Layer 2B: Label-Neighbor & .env Value Slicing" data-notes="Demonstrate one of the project's most practical engineering upgrades: sub-word geometry slicing. When OCR reads GITHUB_CLIENT_SECRET=ghp_9xK2... as one WordBox, we slice strictly [val_start:val_end] along reading basis (u,v) so the variable name remains readable while the secret is irreversibly masked.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">07 &bull; Layer 2B &mdash; Spatial &amp; Sub-Word Secret Slicing</div>
+            <h2 class="slide-title">Mask Secrets, Preserve Key Context (<code class="inline">.env</code> &amp; URLs)</h2>
+            <p class="slide-subtitle">Value-only pixel slicing in <code class="inline">detectors/base.py</code> and <code class="inline">label_neighbor.py</code> keeps debugging readable without leaking credentials.</p>
+          </div>
+          <span class="pill pill-orange">env-slicer</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">Sub-Word <code class="inline">(u&#770;, v&#770;)</code> Pixel Slicing Geometry</div>
+              <svg viewBox="0 0 500 220" width="100%" height="205" aria-label="Env Sub-Word Slicing">
+                <rect x="12" y="14" width="476" height="58" rx="8" fill="#181c24" stroke="#334155"/>
+                <text x="26" y="38" font-size="11" fill="#94a3b8" font-family="monospace">OCR Single WordBox (Glued KEY=VALUE):</text>
+                <text x="26" y="58" font-size="13" fill="#e2e8f0" font-family="monospace">GITHUB_CLIENT_SECRET=<tspan fill="#fb7185" font-weight="700">ghp_9xK2mP8qR4vT1wZ7</tspan></text>
+
+                <text x="250" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#0075de">&darr; slice_word_geometry(word, val_start, val_end) &darr;</text>
+
+                <rect x="12" y="104" width="476" height="54" rx="8" fill="#181c24" stroke="#1aae39" stroke-width="1.5"/>
+                <text x="26" y="136" font-size="13" fill="#e2e8f0" font-family="monospace">GITHUB_CLIENT_SECRET=</text>
+                <rect x="202" y="117" width="160" height="28" rx="4" fill="#181c24" stroke="#475569" stroke-width="1.5"/>
+                <text x="282" y="136" text-anchor="middle" font-size="12" font-weight="700" fill="#e2e8f0" font-family="monospace">&lt;API_KEY&gt;</text>
+
+                <rect x="12" y="170" width="476" height="38" rx="7" fill="#f6f5f4" stroke="#e6e6e6"/>
+                <text x="26" y="193" font-size="11.5" font-family="monospace" fill="#31302e">postgres://admin:<tspan fill="#cf222e" font-weight="700">s3cr3tP@ss</tspan>@db.prod:5432 &rarr; <tspan fill="#197471" font-weight="700">&lt;PASSWORD&gt;</tspan> only</text>
+              </svg>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Hardened Edge-Case &amp; Neighbor Rules</div>
+              <ul class="clean" style="margin-top:4px;">
+                <li><strong>Expanded Suffixes (<code class="inline">_classify_key</code>):</strong> Matches <code class="inline">_SECRET</code>, <code class="inline">_KEY</code>, <code class="inline">_TOKEN</code>, <code class="inline">_PASSWORD</code>, <code class="inline">_PIN</code>, <code class="inline">_CVV</code>, <code class="inline">_DSN</code>, <code class="inline">CLIENT_SECRET</code>.</li>
+                <li><strong>Template Safe Filter:</strong> Ignores placeholders like <code class="inline">&lt;YOUR_KEY&gt;</code>, <code class="inline">${VAR}</code>, <code class="inline">localhost</code>, <code class="inline">changeme</code>.</li>
+                <li><strong>Spatial Search (Right &amp; Below):</strong> Finds values right (<code class="inline">&Delta;x &le; max(260, 14h)</code>) or below triggers (<code class="inline">API Key</code>, <code class="inline">UPI PIN</code>).</li>
+                <li><strong>Row-Field Bleed Guard:</strong> Regex <code class="inline">_ROW_FIELD_COLON_RE</code> stops an empty field above from eating a separate <code class="inline">Name: Value</code> line below.</li>
+                <li><strong>180&deg; Backwards Fix:</strong> Raised <code class="inline">cls_upside_down_threshold = 0.92</code> + upright majority consensus in <code class="inline">RapidOCRBackend</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Exact char_polygons when available; proportional (u&#770;, v&#770;) projection fallback otherwise</span>
+          <span class="tabular">Slide 08 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 9: LAYER 3A MULTIMODAL LAYOUTLMV3 -->
+      <section class="slide" data-title="Layer 3A: Multimodal LayoutLMv3 INT8 ONNX" data-notes="Explain why LayoutLMv3 beats spaCy/Presidio: real screenshots have unlabeled addresses, columnar tables, and icon-only secrets. Our Colab-trained INT8 ONNX runs on CPU with Rust tokenizers only—zero torch or transformers imports at runtime—and respects word boundaries across 510-token chunks.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">08 &bull; Layer 3A &mdash; Multimodal Document Transformer</div>
+            <h2 class="slide-title"><code class="inline">LayoutLMv3</code> INT8 ONNX: Fusing Text, Layout &amp; Pixels</h2>
+            <p class="slide-subtitle">Catches unlabeled names, multi-line residential addresses, orgs, and icon-only secrets without PyTorch or Transformers at runtime.</p>
+          </div>
+          <span class="pill pill-purple">235.68 MB INT8</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-asym">
+            <div class="card">
+              <div class="card-title">3-Modality Alignment &amp; Word-Boundary Chunking</div>
+              <svg viewBox="0 0 600 250" width="100%" height="238" aria-label="LayoutLMv3 Architecture">
+                <defs>
+                  <marker id="arr-mm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#391c57"/>
+                  </marker>
+                </defs>
+                <!-- 3 Inputs -->
+                <rect x="12" y="18" width="166" height="62" rx="8" fill="#f6f5f4" stroke="#0075de"/>
+                <text x="95" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0075de">1. BPE Text Tokens</text>
+                <text x="95" y="61" text-anchor="middle" font-size="10.5" fill="#31302e">Rust tokenizers (510 chunks)</text>
+
+                <rect x="12" y="94" width="166" height="62" rx="8" fill="#f6f5f4" stroke="#2a9d99"/>
+                <text x="95" y="118" text-anchor="middle" font-size="11.5" font-weight="700" fill="#197471">2. 2D Layout Boxes</text>
+                <text x="95" y="137" text-anchor="middle" font-size="10.5" fill="#31302e">Upright [0..1000] coords</text>
+
+                <rect x="12" y="170" width="166" height="62" rx="8" fill="#f6f5f4" stroke="#dd5b00"/>
+                <text x="95" y="194" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b24800">3. Visual Patches</text>
+                <text x="95" y="213" text-anchor="middle" font-size="10.5" fill="#31302e">224x224 normalized RGB</text>
+
+                <line x1="178" y1="49" x2="232" y2="112" stroke="#391c57" stroke-width="1.5" marker-end="url(#arr-mm)"/>
+                <line x1="178" y1="125" x2="232" y2="125" stroke="#391c57" stroke-width="1.5" marker-end="url(#arr-mm)"/>
+                <line x1="178" y1="201" x2="232" y2="138" stroke="#391c57" stroke-width="1.5" marker-end="url(#arr-mm)"/>
+
+                <!-- Model -->
+                <rect x="236" y="60" width="170" height="130" rx="10" fill="rgba(214,182,246,0.28)" stroke="#391c57" stroke-width="1.7"/>
+                <text x="321" y="94" text-anchor="middle" font-size="12.5" font-weight="700" fill="#391c57">LayoutLMv3-base</text>
+                <text x="321" y="114" text-anchor="middle" font-size="11" fill="#31302e">Dynamic INT8 ONNX</text>
+                <text x="321" y="134" text-anchor="middle" font-size="10.5" fill="#615d59">CPUExecutionProvider</text>
+                <text x="321" y="154" text-anchor="middle" font-size="10.5" font-weight="700" fill="#117d28">98.55% FP32 Parity</text>
+                <text x="321" y="172" text-anchor="middle" font-size="10" fill="#615d59">2.03x size reduction</text>
+
+                <line x1="406" y1="125" x2="444" y2="125" stroke="#391c57" stroke-width="1.6" marker-end="url(#arr-mm)"/>
+
+                <!-- Output -->
+                <rect x="448" y="48" width="140" height="154" rx="10" fill="#fff" stroke="#1aae39" stroke-width="1.5"/>
+                <text x="518" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="#117d28">9 BIO Tags</text>
+                <text x="460" y="98" font-size="10.5" fill="#31302e">&bull; B/I-PERSON</text>
+                <text x="460" y="118" font-size="10.5" fill="#31302e">&bull; B/I-ADDRESS</text>
+                <text x="460" y="138" font-size="10.5" fill="#31302e">&bull; B/I-ORG</text>
+                <text x="460" y="158" font-size="10.5" fill="#31302e">&bull; B/I-SECRET</text>
+                <text x="460" y="182" font-size="10" fill="#615d59">conf &ge; 0.50 &rarr; polygon</text>
+              </svg>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:11px;">
+              <div class="card-soft">
+                <div class="card-title">Hybrid Zero-Leak Training Corpus</div>
+                <ul class="clean" style="margin-top:4px;">
+                  <li><strong>2,000 Train / 350 Val / 200 Holdout</strong> combining synthetic Indian UI templates + <code class="inline">ai4privacy/pii-masking-300k</code> renders.</li>
+                  <li><strong>Strict Split Isolation (<code class="inline">L-FT4</code>):</strong> Train, val, holdout, and <code class="inline">T-011</code> benchmark use 4 disjoint entity pools.</li>
+                  <li><strong>Rotation-Aware:</strong> Rotates image &amp; boxes upright if <code class="inline">|&theta;| &gt; 3&deg;</code> before <code class="inline">LayoutLMv3</code>.</li>
+                </ul>
+              </div>
+              <div class="card">
+                <div class="card-title">Resilient Fallback Chain (<code class="inline">auto</code>)</div>
+                <p class="card-text">
+                  <code class="inline">LayoutLMv3Detector</code> &rarr; <code class="inline">PresidioBaselineDetector</code> (local <code class="inline">en_core_web_sm</code>) &rarr; <code class="inline">fast</code> rules-only. Never downloads from Hugging Face at runtime.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Zero torch/transformers runtime footprint via Rust tokenizers + ONNXRuntime</span>
+          <span class="tabular">Slide 09 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 10: LAYER 3B VISUAL DETECTORS (YOLO26 + BLAZEFACE + QR) -->
+      <section class="slide" data-title="Layer 3B: YOLO26n ID Fields, BlazeFace & Multi-QR" data-notes="Explain why physical ID card photos need YOLO26n: glare, holograms, stamps, and non-text fields like portraits and signatures defeat pure OCR. Highlight that YOLO26n exports native NMS-free [1, 1000, 6] ONNX at 9.45 MB and ~77.15 ms CPU per image with zero ultralytics/torch imports.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">09 &bull; Layer 3B &mdash; Visual Biometric &amp; ID Field Detectors</div>
+            <h2 class="slide-title"><code class="inline">YOLO26n</code> NMS-Free ID ONNX, Faces &amp; Multi-QR</h2>
+            <p class="slide-subtitle">Direct pixel-space detection for photographed Government IDs, human faces, signatures, and dark-mode QR codes.</p>
+          </div>
+          <span class="pill pill-orange">9.45 MB &bull; 77.15 ms CPU</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-3">
+            <div class="card" style="border-top: 3px solid var(--accent-orange);">
+              <div class="card-title">
+                <span>1. YOLO26n ID Detector</span>
+                <span class="pill pill-orange">vision_fields.py</span>
+              </div>
+              <ul class="clean" style="margin-top:6px;">
+                <li><strong>End-to-End NMS-Free:</strong> Output tensor <code class="inline">[1, 1000, 6]</code> (<code class="inline">x1, y1, x2, y2, conf, cls</code>), <code class="inline">conf &ge; 0.30</code>.</li>
+                <li><strong>Exact Letterbox Geometry:</strong> 640&times;640 pad <code class="inline">(114,114,114)</code> + <code class="inline">unletterbox_box()</code> back to original pixels.</li>
+                <li><strong>7 Unified Classes:</strong> <code class="inline">PERSON_NAME</code>, <code class="inline">ID_NUMBER</code>, <code class="inline">DOB</code>, <code class="inline">ADDRESS</code>, <code class="inline">PHOTO</code>, <code class="inline">SIGNATURE</code>, <code class="inline">PASSPORT_MRZ</code>.</li>
+                <li><strong>Datasets:</strong> 4,162 samples merged from Roboflow ID sets + <code class="inline">midv500</code> (35 epochs, Tesla T4).</li>
+              </ul>
+            </div>
+
+            <div class="card" style="border-top: 3px solid var(--primary);">
+              <div class="card-title">
+                <span>2. Adaptive Face Detector</span>
+                <span class="pill pill-blue">faces.py</span>
+              </div>
+              <ul class="clean" style="margin-top:6px;">
+                <li><strong>Primary:</strong> MediaPipe BlazeFace (<code class="inline">.tflite</code>, <code class="inline">conf &ge; 0.50</code>).</li>
+                <li><strong>Safe Haar Fallback:</strong> Checks <code class="inline">getattr(cv2, "CascadeClassifier", None)</code> so OpenCV 5.1 headless degrades cleanly without crashing.</li>
+                <li><strong>Rotation-Aware:</strong> Rotates upright when <code class="inline">|&theta;| &gt; 3&deg;</code> and maps boxes back via inverse <code class="inline">2&times;3</code> affine matrix + NMS (<code class="inline">0.45</code>).</li>
+              </ul>
+            </div>
+
+            <div class="card" style="border-top: 3px solid var(--accent-teal);">
+              <div class="card-title">
+                <span>3. Multi-QR Detector</span>
+                <span class="pill pill-teal">qr.py</span>
+              </div>
+              <ul class="clean" style="margin-top:6px;">
+                <li><strong>Multi-Code Scan:</strong> Uses <code class="inline">cv2.QRCodeDetector().detectMulti()</code> to catch multiple UPI, Aadhaar e-KYC, or 2FA QR codes in one frame.</li>
+                <li><strong>Dark-Mode Inversion:</strong> Re-scans <code class="inline">bitwise_not(gray)</code> whenever <code class="inline">is_dark_mode</code> is true, deduplicating at <code class="inline">IoU &ge; 0.50</code>.</li>
+                <li><strong>Modality Protection:</strong> Visual masks are never suppressed by overlapping text boxes (<code class="inline">L-PL2</code>).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="formula-box" style="margin-top:14px;">
+            Un-letterbox: x_orig = clamp(round((x - pad_left) / scale), 0, W) &nbsp;|&nbsp; ONNX Parity: mean IoU = 1.0000
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Zero ultralytics or torch imports needed at inference time</span>
+          <span class="tabular">Slide 10 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 11: LAYER 4 MASKING & CROPPED VERIFICATION -->
+      <section class="slide" data-title="Layer 4: Masking & Cropped Zero-Leak Verification" data-notes="Explain the 32s latency story clearly: full-image verification re-ran dual-pass dark OCR + full LayoutLMv3 on every image, doubling runtime. By replacing default verification with verify_cropped_regions() (40px padded, 48px merged crops, single-pass grayscale OCR, plus placeholder badge filtering), verification dropped 2,555 ms -> 925 ms while keeping --strict-verify available.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">10 &bull; Layer 4 &mdash; Masking &amp; Latency Breakthrough</div>
+            <h2 class="slide-title">Irreversible Masking &amp; Cropped Zero-Leak Verification</h2>
+            <p class="slide-subtitle">Eliminating the ~32s dark-mode bottleneck via <code class="inline">verify_cropped_regions()</code> while preserving strict Zero-Leak enforcement.</p>
+          </div>
+          <span class="pill pill-green">2,555 ms &rarr; 925 ms Verify</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">Masking &amp; Cross-Layer Priority</div>
+              <ul class="clean" style="margin-top:4px;">
+                <li><strong>Priority Dedup:</strong> <code class="inline">api_key (100) &gt; verhoeff (95) &gt; luhn (90) &gt; pan (85) &gt; ... &gt; yolo26 (55) &gt; layoutlmv3 (50) &gt; qr (40) &gt; face (35)</code>.</li>
+                <li><strong>Placeholder Badges (<code class="inline">--style placeholder</code>, default):</strong> Solid slate <code class="inline">(24,28,36)</code> fill + centered <code class="inline">&lt;CATEGORY&gt;</code> label warped cleanly inside tilted polygons.</li>
+                <li><strong>Solid Black (<code class="inline">--style black</code>):</strong> Classic <code class="inline">(0,0,0)</code> fill with <code class="inline">4&ndash;16px</code> basis-aligned padding.</li>
+                <li><strong>Faces:</strong> <code class="inline">12%</code> expansion + <code class="inline">6&times;6</code> block pixelation + heavy odd-kernel Gaussian blur inside polygon.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Latency Fix: Full Re-Scan vs. Cropped ROI Verify</div>
+              <svg viewBox="0 0 480 190" width="100%" height="180" aria-label="Verification Latency Comparison">
+                <text x="12" y="24" font-size="11.5" font-weight="700" fill="#cf222e">Before: Full-Image Dark Verify (~2,555 ms verify; up to ~32s on dense .env)</text>
+                <rect x="12" y="34" width="445" height="24" rx="5" fill="rgba(207,34,46,0.14)" stroke="#cf222e"/>
+                <rect x="14" y="36" width="150" height="20" rx="4" fill="#dd5b00"/>
+                <text x="89" y="50" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Full Dark OCR x2</text>
+                <rect x="167" y="36" width="120" height="20" rx="4" fill="#391c57"/>
+                <text x="227" y="50" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Full LayoutLMv3</text>
+                <rect x="290" y="36" width="164" height="20" rx="4" fill="#cf222e"/>
+                <text x="372" y="50" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Re-Verify Pass</text>
+
+                <text x="12" y="92" font-size="11.5" font-weight="700" fill="#117d28">After: verify_cropped_regions() (925.2 ms verify; 4,377 ms total fast)</text>
+                <rect x="12" y="102" width="170" height="24" rx="5" fill="rgba(26,174,57,0.14)" stroke="#1aae39"/>
+                <rect x="14" y="104" width="166" height="20" rx="4" fill="#1aae39"/>
+                <text x="97" y="118" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Merged 40px ROIs (1-Pass Gray)</text>
+                <text x="192" y="118" font-size="11" font-weight="700" fill="#117d28">-63.8% verify latency</text>
+
+                <rect x="12" y="142" width="445" height="38" rx="7" fill="#f6f5f4" stroke="#e6e6e6"/>
+                <text x="24" y="165" font-size="10.8" fill="#31302e">Ignores &lt;TAG&gt; badges (_filter_placeholder_residuals) &bull; +10px remediation if leak found &bull; --strict-verify available</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Zero-Leak failure triggers 10px expanded remediation pass, then Exit Code 1 if unresolved</span>
+          <span class="tabular">Slide 11 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 12: TRAINING ARTIFACTS -->
+      <section class="slide" data-title="Training Proof: LayoutLMv3 & YOLO26n" data-notes="Cite exact numbers from docs/artifacts/metrics.json and docs/artifacts/yolo26/metrics.json. Both models were trained on Colab Tesla T4 GPUs on strictly isolated splits and verified numerically after ONNX export.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">11 &bull; Empirical Evidence &amp; Model Training</div>
+            <h2 class="slide-title">Colab GPU Training &amp; ONNX Export Verification</h2>
+            <p class="slide-subtitle">Measured gains from <code class="inline">docs/artifacts/metrics.json</code> and <code class="inline">docs/artifacts/yolo26/metrics.json</code>.</p>
+          </div>
+          <span class="pill pill-purple">Tesla T4 &rarr; Local CPU ONNX</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2" style="gap:14px;">
+            <div class="card" style="padding:12px 14px;">
+              <div class="card-title">
+                <span>LayoutLMv3-base (200-Image Holdout)</span>
+                <span class="pill pill-blue">F1: 0.0151 &rarr; 0.9750</span>
+              </div>
+              <div class="grid-2" style="gap:8px; margin-bottom:8px;">
+                <div class="chart-frame">
+                  <img src="artifacts/before_after_f1.png" alt="LayoutLMv3 Before vs After F1" />
+                  <div class="chart-cap">before_after_f1.png (INT8 parity 98.55%)</div>
+                </div>
+                <div class="chart-frame">
+                  <img src="artifacts/training_curves.png" alt="LayoutLMv3 Training Curves" />
+                  <div class="chart-cap">training_curves.png (4 epochs, 663.9s)</div>
+                </div>
+              </div>
+              <table class="compact">
+                <thead><tr><th>Stage</th><th>Precision</th><th>Recall</th><th>F1</th><th>Size</th></tr></thead>
+                <tbody>
+                  <tr><td>Untrained Head</td><td class="tabular">0.0101</td><td class="tabular">0.0302</td><td class="tabular">0.0151</td><td>&mdash;</td></tr>
+                  <tr><td>Fine-Tuned PyTorch</td><td class="tabular">0.9971</td><td class="tabular">0.9971</td><td class="tabular">0.9971</td><td class="tabular">478.48 MB</td></tr>
+                  <tr><td><strong>INT8 ONNX (CPU)</strong></td><td class="tabular">0.9688</td><td class="tabular">0.9813</td><td class="tabular"><strong>0.9750</strong></td><td class="tabular"><strong>235.68 MB</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card" style="padding:12px 14px;">
+              <div class="card-title">
+                <span>YOLO26n ID Fields (746-Image Test)</span>
+                <span class="pill pill-orange">mAP@50: 0.0099 &rarr; 0.6428</span>
+              </div>
+              <div class="grid-2" style="gap:8px; margin-bottom:8px;">
+                <div class="chart-frame">
+                  <img src="artifacts/yolo26/baseline_vs_finetuned_map.png" alt="YOLO26 Baseline vs Finetuned mAP" />
+                  <div class="chart-cap">baseline_vs_finetuned_map.png</div>
+                </div>
+                <div class="chart-frame">
+                  <img src="artifacts/yolo26/BoxPR_curve.png" alt="YOLO26 PR Curve" />
+                  <div class="chart-cap">BoxPR_curve.png (PHOTO 0.889, SIG 0.807)</div>
+                </div>
+              </div>
+              <table class="compact">
+                <thead><tr><th>Stage</th><th>Precision</th><th>Recall</th><th>mAP@50</th><th>Speed / Size</th></tr></thead>
+                <tbody>
+                  <tr><td>Zero-Shot Base</td><td class="tabular">0.1326</td><td class="tabular">0.0750</td><td class="tabular">0.0099</td><td>&mdash;</td></tr>
+                  <tr><td><strong>Fine-Tuned ONNX</strong></td><td class="tabular"><strong>0.7529</strong></td><td class="tabular"><strong>0.7014</strong></td><td class="tabular"><strong>0.6428</strong></td><td class="tabular"><strong>77.15 ms / 9.45 MB</strong></td></tr>
+                  <tr><td>Top Classes</td><td colspan="4">PHOTO <code class="inline">0.8889</code> &bull; SIGNATURE <code class="inline">0.8070</code> &bull; NAME <code class="inline">0.7258</code> &bull; ID <code class="inline">0.6755</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Dataset counts: 2,297 train / 1,119 valid / 746 test for YOLO26n; 2,000 / 350 / 200 for LayoutLMv3</span>
+          <span class="tabular">Slide 12 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 13: T-011 BENCHMARK & INTERACTIVE SHOWCASE -->
+      <section class="slide" data-title="T-011 Benchmark & Interactive Showcase" data-notes="Click the interactive mode buttons (fast vs full) to show the jump in Recall (0.5476 -> 0.8810) and pixel redaction (54.76% -> 85.71%), and toggle between the KYC showcase and the dark-mode .env showcase where GITHUB_CLIENT_SECRET= remains legible.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">12 &bull; End-to-End Evaluation (<code class="inline">T-011</code>)</div>
+            <h2 class="slide-title">Disjoint Pipeline Benchmark &amp; Before/After Showcases</h2>
+            <p class="slide-subtitle">Measured across 8 unseen light/dark/rotated screenshots (<code class="inline">docs/artifacts/benchmark_results.json</code>).</p>
+          </div>
+          <span class="pill pill-teal">100% Zero-Leak Pass</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-asym-rev">
+            <div class="sim-box">
+              <div style="font-size:12.5px; font-weight:700; margin-bottom:7px;">Interactive Mode Explorer</div>
+              <div class="sim-controls" id="mode-controls">
+                <button class="sim-btn" data-mode="fast">fast (Rules + Vis)</button>
+                <button class="sim-btn active" data-mode="full">full (+ LayoutLMv3)</button>
+              </div>
+              <div class="card" style="padding:11px 13px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px;">
+                  <span>F1 Score</span>
+                  <strong class="tabular" id="m-f1" style="color:var(--primary);">0.8810</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill" id="b-f1" style="width:88.1%;"></div></div>
+
+                <div style="display:flex; justify-content:space-between; font-size:12px; margin-top:8px;">
+                  <span>True Pixel Redaction</span>
+                  <strong class="tabular" id="m-pix" style="color:var(--accent-teal);">85.71%</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill" id="b-pix" style="width:85.71%; background:var(--accent-teal);"></div></div>
+
+                <div style="display:flex; justify-content:space-between; font-size:12px; margin-top:8px;">
+                  <span>Recall / Precision</span>
+                  <strong class="tabular" id="m-pr">R=0.8810 / P=0.8810</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:12px; margin-top:6px;">
+                  <span>p50 Latency (CPU)</span>
+                  <strong class="tabular" id="m-lat">~10.04 s</strong>
+                </div>
+                <p class="card-text" id="m-note" style="margin-top:8px; font-size:11.5px; color:var(--ink-muted);">
+                  Adds LayoutLMv3 INT8 ONNX to catch unlabeled PERSON (0.857 F1), ADDRESS (0.80 F1), and ORG (1.00 F1).
+                </p>
+              </div>
+            </div>
+
+            <div class="card" style="padding:12px 14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:13px; font-weight:700;">Verified Before &rarr; After Artifacts</span>
+                <div class="sim-controls" style="margin-bottom:0;" id="showcase-controls">
+                  <button class="sim-btn active" data-sc="kyc">KYC Card</button>
+                  <button class="sim-btn" data-sc="env">Dark .env</button>
+                </div>
+              </div>
+              <div class="grid-2" style="gap:10px;">
+                <div class="chart-frame">
+                  <img id="sc-before" src="artifacts/showcase_before.png" alt="Showcase Before" />
+                  <div class="chart-cap" id="sc-cap-b">Before: showcase_before.png</div>
+                </div>
+                <div class="chart-frame">
+                  <img id="sc-after" src="artifacts/showcase_after.png" alt="Showcase After" />
+                  <div class="chart-cap" id="sc-cap-a">After: Zero-Leak Passed (0 residuals)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Artifacts: docs/artifacts/benchmark_results.json &amp; showcase_audit.json</span>
+          <span class="tabular">Slide 13 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 14: TOP-6 VALIDATION SHOWCASE -->
+      <section class="slide" data-title="Top-6 Validation Showcase (Live Viva Set)" data-notes="Click through #1 to #6 to show the teacher live evidence from our 1,119-image scan: Latvian Passport, Handheld PAN, Multilingual Aadhaar Back, Full e-Aadhaar Letter, Low-Light PAN, and Albanian National ID (midv500). Every image passes Zero-Leak Verification with 0 residual leaks, and only these 6 remain in training/yolo/images/.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">13 &bull; Automated Validation Curation (1,119 &rarr; Top 6)</div>
+            <h2 class="slide-title">Curated Top-6 Validation Set for Live Viva Demo</h2>
+            <p class="slide-subtitle">Evaluated all 1,119 images in <code class="inline">training/yolo/images/</code>; kept only these 6 diverse winners (1,113 archived safely).</p>
+          </div>
+          <span class="pill pill-green">6 / 6 Zero-Leak Passed</span>
+        </div>
+        <div class="slide-body">
+          <div class="sim-controls" id="top6-tabs" style="margin-bottom:10px;">
+            <button class="sim-btn active" data-vidx="0">#1 Passport (pii_detection)</button>
+            <button class="sim-btn" data-vidx="1">#2 Handheld PAN (pan)</button>
+            <button class="sim-btn" data-vidx="2">#3 Aadhaar Back (adhaar_pan)</button>
+            <button class="sim-btn" data-vidx="3">#4 e-Aadhaar Letter</button>
+            <button class="sim-btn" data-vidx="4">#5 Low-Light PAN</button>
+            <button class="sim-btn" data-vidx="5">#6 National ID (midv500)</button>
+          </div>
+
+          <div class="card" style="padding:12px 14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong id="v6-name" class="mono" style="font-size:13px;">pii_detection_5q42u_jbbmc_001630.jpg</strong>
+                <span id="v6-meta" style="font-size:12px; color:var(--ink-muted); margin-left:8px;">8 detections &bull; 4,708 ms &bull; Zero-Leak: True</span>
+              </div>
+              <span id="v6-detectors" class="pill pill-blue">yolo26_id_onnx &bull; phone_regex &bull; high_entropy</span>
+            </div>
+
+            <div class="grid-3" style="gap:10px;">
+              <div class="chart-frame">
+                <img id="v6-before" src="../training/yolo/viva_preview/viva_1_pii_detection_5q42u_jbbmc_001630_before.png" alt="Original Validation Input" style="max-height:215px;" />
+                <div class="chart-cap">1. Original Input</div>
+              </div>
+              <div class="chart-frame">
+                <img id="v6-overlay" src="../training/yolo/viva_preview/viva_1_pii_detection_5q42u_jbbmc_001630_overlay.png" alt="Detected Layers Overlay" style="max-height:215px;" />
+                <div class="chart-cap">2. Multi-Layer Detections</div>
+              </div>
+              <div class="chart-frame">
+                <img id="v6-after" src="../training/yolo/viva_preview/viva_1_pii_detection_5q42u_jbbmc_001630_sanitized.png" alt="Sanitized Output" style="max-height:215px;" />
+                <div class="chart-cap">3. Sanitized (&lt;TAG&gt;) &bull; Zero Leaks</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-soft" style="margin-top:10px; display:flex; justify-content:space-between; align-items:center;">
+            <span id="v6-cats" style="font-size:12px; color:var(--ink-secondary);">
+              <strong>Categories Masked:</strong> FACE (&times;2), PERSON, DOB, PHONE, SIGNATURE, ID/AADHAAR, MRZ/API_KEY
+            </span>
+            <span class="pill pill-neutral">training/yolo/images/ (6 files)</span>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Full report: training/yolo/viva_selection_report.json &bull; Archive: training/yolo/images_archive/ (1,113 files)</span>
+          <span class="tabular">Slide 14 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 15: DEPLOYMENT WORKFLOW & LATENCY -->
+      <section class="slide" data-title="Real Usage Flow & CPU Tradeoffs" data-notes="Address the latency question proactively: CPU multi-model inference takes a few seconds by design because privacy requires running OCR + neural ONNX models locally instead of sending pixels to a remote GPU server. Mention UX mitigations: fast mode, progress feedback, cropped verification, and Streamlit local UI.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">14 &bull; Deployment &amp; UX Tradeoffs</div>
+            <h2 class="slide-title">Human-in-the-Loop Gate &amp; CPU Latency Framing</h2>
+            <p class="slide-subtitle">Available via <code class="inline">pii-redact</code> Typer CLI, Python API, and zero-telemetry Streamlit Showcase UI (<code class="inline">ui_app.py</code>).</p>
+          </div>
+          <span class="pill pill-blue">CLI &bull; API &bull; Streamlit</span>
+        </div>
+        <div class="slide-body">
+          <svg viewBox="0 0 1120 130" width="100%" height="122" style="margin-bottom:14px;" aria-label="User Deployment Flow">
+            <defs>
+              <marker id="arr-u" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0075de"/>
+              </marker>
+            </defs>
+            <rect x="10" y="22" width="230" height="86" rx="10" fill="#f6f5f4" stroke="#e6e6e6"/>
+            <text x="125" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#000">1. Capture / Select</text>
+            <text x="125" y="76" text-anchor="middle" font-size="11" fill="#615d59">Screenshot, .env, or ID photo</text>
+
+            <line x1="240" y1="65" x2="292" y2="65" stroke="#0075de" stroke-width="2" marker-end="url(#arr-u)"/>
+
+            <rect x="296" y="22" width="245" height="86" rx="10" fill="rgba(0,117,222,0.08)" stroke="#0075de" stroke-width="1.6"/>
+            <text x="418" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#0075de">2. Redact On Device</text>
+            <text x="418" y="76" text-anchor="middle" font-size="11" fill="#31302e">pii-redact / Streamlit (0 network)</text>
+
+            <line x1="541" y1="65" x2="593" y2="65" stroke="#0075de" stroke-width="2" marker-end="url(#arr-u)"/>
+
+            <rect x="597" y="22" width="240" height="86" rx="10" fill="#fff" stroke="#2a9d99" stroke-width="1.6"/>
+            <text x="717" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#197471">3. Inspect &amp; Verify</text>
+            <text x="717" y="76" text-anchor="middle" font-size="11" fill="#31302e">Overlay + Zero-Leak Audit JSON</text>
+
+            <line x1="837" y1="65" x2="889" y2="65" stroke="#1aae39" stroke-width="2" marker-end="url(#arr-u)"/>
+
+            <rect x="893" y="22" width="217" height="86" rx="10" fill="rgba(26,174,57,0.08)" stroke="#1aae39" stroke-width="1.6"/>
+            <text x="1001" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#117d28">4. Safe Cloud Upload</text>
+            <text x="1001" y="76" text-anchor="middle" font-size="11" fill="#31302e">Sanitized image only (context kept)</text>
+          </svg>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">Why ~5&ndash;10s on CPU Is an Intentional Tradeoff</div>
+              <ul class="clean">
+                <li><strong>No GPU Server Needed:</strong> Runs locally on standard student/developer laptops using <code class="inline">CPUExecutionProvider</code>.</li>
+                <li><strong>Speed Lever (<code class="inline">--mode fast</code>):</strong> Skips <code class="inline">LayoutLMv3</code> when only deterministic keys/IDs/QR/faces are needed (<code class="inline">~4.4&ndash;5.5s</code>).</li>
+                <li><strong>Cropped Verify:</strong> Default single-pass ROI check saves <code class="inline">~64%</code> verification time vs. full re-scan.</li>
+              </ul>
+            </div>
+            <div class="card-soft">
+              <div class="card-title">Quick Demo Commands</div>
+              <div class="formula-box" style="margin-bottom:8px;">
+                uv run streamlit run src/pii_redactor/ui_app.py
+              </div>
+              <div class="formula-box">
+                uv run pii-redact training/yolo/images/&lt;img&gt; --out safe.png --audit audit.json
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Streamlit UI disables telemetry via .streamlit/config.toml (gatherUsageStats = false)</span>
+          <span class="tabular">Slide 15 / 16</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 16: LIMITATIONS & SUMMARY -->
+      <section class="slide" data-title="Honest Limitations, Roadmap & Close" data-notes="Be candid about limitations—examiners reward engineering honesty: tiny <8px thumbnails, non-Latin script bias, 510-token window chunks, and no 100% mathematical guarantee without verification. Close with T-013 (FastAPI sidecar) and invite live demo questions.">
+        <div class="slide-head">
+          <div>
+            <div class="eyebrow">15 &bull; Scope, Roadmap &amp; Conclusion</div>
+            <h2 class="slide-title">Honest Limitations, Future Roadmap &amp; Takeaways</h2>
+            <p class="slide-subtitle">Clear engineering boundaries paired with verified artifacts, strict test coverage, and a local-agent roadmap.</p>
+          </div>
+          <span class="pill pill-green">Viva Summary</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">
+                <span>Known Limitations (Honest Scope)</span>
+                <span class="pill pill-orange">Boundaries</span>
+              </div>
+              <ul class="clean" style="margin-top:4px;">
+                <li><strong>Tiny / Heavily Blurred Text (&lt; 8px):</strong> Extreme downscaled thumbnails can drop characters even after <code class="inline">2x</code> bicubic upscaling.</li>
+                <li><strong>Language Bias:</strong> <code class="inline">RapidOCR</code> defaults, <code class="inline">LayoutLMv3-base</code>, and <code class="inline">en_core_web_sm</code> focus on Latin/English UIs + Indian IDs.</li>
+                <li><strong>510-Token Chunks:</strong> Very dense full-page screenshots process sequentially across <code class="inline">510</code>-token windows.</li>
+                <li><strong>No 100% Guarantee:</strong> Severe glare or occlusion can miss text—hence Zero-Leak Verification + human preview.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>Next Roadmap &amp; Core Takeaways</span>
+                <span class="pill pill-blue">T-013 &amp; Beyond</span>
+              </div>
+              <ul class="clean" style="margin-top:4px;">
+                <li><strong><code class="inline">T-013</code> Local FastAPI Sidecar:</strong> Optional localhost HTTP gateway for AI browser agents before screenshot upload.</li>
+                <li><strong>GPU / NPU Acceleration:</strong> Swap ONNXRuntime <code class="inline">CPUExecutionProvider</code> to DirectML / CoreML / CUDA where available.</li>
+                <li><strong>Takeaway:</strong> CV preprocessing + oriented geometry + algebraic checksums + INT8 <code class="inline">LayoutLMv3</code> + NMS-free <code class="inline">YOLO26n</code> + Zero-Leak Verify delivers an auditable, offline privacy gate.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="card-soft" style="margin-top:14px; text-align:center;">
+            <strong style="font-size:15px; color:var(--ink);">Ready for Live Demo &amp; Questions</strong>
+            <div style="font-size:12.5px; color:var(--ink-muted); margin-top:4px;">
+              Artifacts: <code class="inline">docs/viva_guide.html</code> &bull; <code class="inline">docs/VIVA_QUESTIONS_AND_ANSWERS.md</code> &bull; <code class="inline">docs/PRESENTATION_SCRIPT.md</code> &bull; <code class="inline">training/yolo/images/</code> (Top 6)
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>On-Device Visual PII &amp; Credential Redactor &mdash; PrivacyGate</span>
+          <span class="tabular">Slide 16 / 16</span>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <!-- Viva & Speaker Notes Drawer -->
+  <aside class="notes-drawer" id="notes-drawer" aria-live="polite">
+    <div class="notes-head">
+      <span id="notes-title">Viva &amp; Speaker Notes</span>
+      <button class="btn" id="btn-close-notes" style="padding:2px 8px; font-size:11px; background:#2f2d2a; color:#f6f5f4; border-color:#444;">Close (N)</button>
+    </div>
+    <div id="notes-body"></div>
+  </aside>
+
+  <!-- Slide Grid Overview Modal -->
+  <div class="overview-modal" id="overview-modal">
+    <div style="max-width:1260px; margin:0 auto 16px; display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="font-size:16px; font-weight:700;">Slide Overview (Click to Jump)</h3>
+      <button class="btn" id="btn-close-overview">Close <span class="kbd">G</span></button>
+    </div>
+    <div class="overview-grid" id="overview-grid"></div>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const counterEl = document.getElementById('slide-counter');
+      const fsCounterEl = document.getElementById('fs-counter');
+      const progressEl = document.getElementById('progress-fill');
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const btnNotes = document.getElementById('btn-notes');
+      const notesDrawer = document.getElementById('notes-drawer');
+      const notesTitle = document.getElementById('notes-title');
+      const notesBody = document.getElementById('notes-body');
+      const btnOverview = document.getElementById('btn-overview');
+      const overviewModal = document.getElementById('overview-modal');
+      const overviewGrid = document.getElementById('overview-grid');
+      const btnFullscreen = document.getElementById('btn-fullscreen');
+
+      let current = 0;
+
+      function buildOverview() {
+        overviewGrid.innerHTML = '';
+        slides.forEach((slide, idx) => {
+          const card = document.createElement('button');
+          card.className = 'thumb' + (idx === current ? ' current' : '');
+          const eyebrow = slide.querySelector('.eyebrow')?.textContent || '';
+          card.innerHTML =
+            '<div class="thumb-num">SLIDE ' + String(idx + 1).padStart(2, '0') + '</div>' +
+            '<div class="thumb-title">' + (slide.dataset.title || 'Slide ' + (idx + 1)) + '</div>' +
+            '<div class="thumb-desc">' + eyebrow + '</div>';
+          card.addEventListener('click', () => {
+            showSlide(idx);
+            toggleOverview(false);
+          });
+          overviewGrid.appendChild(card);
+        });
+      }
+
+      function showSlide(idx) {
+        current = Math.max(0, Math.min(idx, slides.length - 1));
+        slides.forEach((s, k) => s.classList.toggle('active', k === current));
+        const label = (current + 1) + ' / ' + slides.length;
+        counterEl.textContent = label;
+        fsCounterEl.textContent = label;
+        progressEl.style.width = (((current + 1) / slides.length) * 100) + '%';
+        btnPrev.disabled = current === 0;
+        btnNext.disabled = current === slides.length - 1;
+        notesTitle.textContent = 'Slide ' + String(current + 1).padStart(2, '0') + ' — ' + (slides[current].dataset.title || '');
+        notesBody.textContent = slides[current].dataset.notes || 'No notes for this slide.';
+        document.title = (slides[current].dataset.title || 'Slide') + ' — PrivacyGate Viva';
+        Array.from(overviewGrid.children).forEach((el, k) => el.classList.toggle('current', k === current));
+      }
+
+      function toggleNotes(force) {
+        const open = typeof force === 'boolean' ? force : !notesDrawer.classList.contains('open');
+        notesDrawer.classList.toggle('open', open);
+        btnNotes.classList.toggle('active', open);
+      }
+
+      function toggleOverview(force) {
+        const open = typeof force === 'boolean' ? force : !overviewModal.classList.contains('open');
+        overviewModal.classList.toggle('open', open);
+        btnOverview.classList.toggle('active', open);
+        if (open) buildOverview();
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {
+            document.body.classList.toggle('is-fullscreen');
+          });
+        } else {
+          document.exitFullscreen?.();
+        }
+      }
+
+      document.addEventListener('fullscreenchange', () => {
+        const isFs = Boolean(document.fullscreenElement);
+        document.body.classList.toggle('is-fullscreen', isFs);
+        btnFullscreen.classList.toggle('active', isFs);
+      });
+
+      btnPrev.addEventListener('click', () => showSlide(current - 1));
+      btnNext.addEventListener('click', () => showSlide(current + 1));
+      document.getElementById('fs-prev').addEventListener('click', () => showSlide(current - 1));
+      document.getElementById('fs-next').addEventListener('click', () => showSlide(current + 1));
+      document.getElementById('fs-notes').addEventListener('click', () => toggleNotes());
+      document.getElementById('fs-exit').addEventListener('click', toggleFullscreen);
+      btnNotes.addEventListener('click', () => toggleNotes());
+      document.getElementById('btn-close-notes').addEventListener('click', () => toggleNotes(false));
+      btnOverview.addEventListener('click', () => toggleOverview());
+      document.getElementById('btn-close-overview').addEventListener('click', () => toggleOverview(false));
+      btnFullscreen.addEventListener('click', toggleFullscreen);
+      document.getElementById('btn-print').addEventListener('click', () => window.print());
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          if (current < slides.length - 1) showSlide(current + 1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (current > 0) showSlide(current - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          showSlide(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          showSlide(slides.length - 1);
+        } else if (e.key === 'n' || e.key === 'N') {
+          toggleNotes();
+        } else if (e.key === 'g' || e.key === 'G') {
+          toggleOverview();
+        } else if (e.key === 'f' || e.key === 'F') {
+          toggleFullscreen();
+        } else if (e.key === 'Escape') {
+          toggleOverview(false);
+          toggleNotes(false);
+          if (document.body.classList.contains('is-fullscreen') && !document.fullscreenElement) {
+            document.body.classList.remove('is-fullscreen');
+          }
+        }
+      });
+
+      // Interactive Rule & Guard Inspector (Slide 7)
+      const ruleScenarios = {
+        aadhaar: {
+          input: '4912 3049 8812 (OCR O->0)',
+          badge: 'VERHOEFF VALID',
+          badgeClass: 'pill-green',
+          desc: 'Starts with 2-9, >=80% genuine ASCII digits, and satisfies Verhoeff D5 check digit (catches 100% of single-digit & adjacent transposition errors).',
+          method: 'verhoeff',
+          conf: '0.99'
+        },
+        bossless: {
+          input: '"BOSSLESS" (0% real digits)',
+          badge: 'IGNORED SAFE',
+          badgeClass: 'pill-blue',
+          desc: 'try_normalize_digits() requires >=80% genuine ASCII digits (0-9) before substituting B->8, O->0, S->5. Normal English words never trigger false card/Aadhaar masks.',
+          method: 'min_digit_ratio=0.80',
+          conf: 'N/A'
+        },
+        card: {
+          input: '4532 1111 2222 3333 (Visa IIN)',
+          badge: 'LUHN + IIN VALID',
+          badgeClass: 'pill-green',
+          desc: 'Passes Luhn mod-10 AND at least one guard: >=3 digit groups, valid IIN/BIN prefix (Visa/MC/Amex/RuPay), or card context keywords—blocking random timestamps.',
+          method: 'luhn',
+          conf: '0.98'
+        },
+        entropy: {
+          input: 'xK9mP2qL8vR4tY7wZ3nB',
+          badge: 'ENTROPY >= 3.7',
+          badgeClass: 'pill-orange',
+          desc: 'Mixed alpha+digit token >=20 chars (or >=12 after =) excluding URLs, paths, UUIDs, and <PLACEHOLDER> strings with Shannon entropy H(X) >= 3.7 bits/char.',
+          method: 'high_entropy',
+          conf: '0.88'
+        }
+      };
+
+      document.querySelectorAll('#rule-controls .sim-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#rule-controls .sim-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const d = ruleScenarios[btn.dataset.rule];
+          document.getElementById('rule-input').textContent = d.input;
+          const badge = document.getElementById('rule-badge');
+          badge.textContent = d.badge;
+          badge.className = 'pill ' + d.badgeClass;
+          document.getElementById('rule-desc').textContent = d.desc;
+          document.getElementById('rule-method').textContent = d.method;
+          document.getElementById('rule-conf').textContent = d.conf;
+        });
+      });
+
+      // Interactive Benchmark Mode Switcher (Slide 13)
+      const modeStats = {
+        fast: {
+          f1: '0.6866', f1w: '68.66%',
+          pix: '54.76%', pixw: '54.76%',
+          pr: 'R=0.5476 / P=0.9200',
+          lat: '~5.53 s',
+          note: 'Runs Rules + Label-Neighbor + Faces/QR only. High precision (0.92), misses unlabeled PERSON/ADDRESS/ORG.'
+        },
+        full: {
+          f1: '0.8810', f1w: '88.10%',
+          pix: '85.71%', pixw: '85.71%',
+          pr: 'R=0.8810 / P=0.8810',
+          lat: '~10.04 s',
+          note: 'Adds LayoutLMv3 INT8 ONNX to catch unlabeled PERSON (0.857 F1), ADDRESS (0.80 F1), and ORG (1.00 F1).'
+        }
+      };
+
+      document.querySelectorAll('#mode-controls .sim-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#mode-controls .sim-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const s = modeStats[btn.dataset.mode];
+          document.getElementById('m-f1').textContent = s.f1;
+          document.getElementById('b-f1').style.width = s.f1w;
+          document.getElementById('m-pix').textContent = s.pix;
+          document.getElementById('b-pix').style.width = s.pixw;
+          document.getElementById('m-pr').textContent = s.pr;
+          document.getElementById('m-lat').textContent = s.lat;
+          document.getElementById('m-note').textContent = s.note;
+        });
+      });
+
+      // Showcase Image Switcher (Slide 13)
+      const showcaseMap = {
+        kyc: {
+          b: 'artifacts/showcase_before.png', a: 'artifacts/showcase_after.png',
+          cb: 'Before: showcase_before.png', ca: 'After: Zero-Leak Passed (0 residuals)'
+        },
+        env: {
+          b: 'artifacts/env_showcase_before.png', a: 'artifacts/env_showcase_after.png',
+          cb: 'Before: Dark-Mode .env Secrets', ca: 'After: Key Names Kept, Values Masked (<API_KEY>)'
+        }
+      };
+
+      document.querySelectorAll('#showcase-controls .sim-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#showcase-controls .sim-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const sc = showcaseMap[btn.dataset.sc];
+          document.getElementById('sc-before').src = sc.b;
+          document.getElementById('sc-after').src = sc.a;
+          document.getElementById('sc-cap-b').textContent = sc.cb;
+          document.getElementById('sc-cap-a').textContent = sc.ca;
+        });
+      });
+
+      // Top-6 Validation Showcase Switcher (Slide 14)
+      const top6List = [
+        {
+          name: 'pii_detection_5q42u_jbbmc_001630.jpg',
+          meta: '8 detections • 4,708 ms • Zero-Leak: True',
+          detectors: 'yolo26_id_onnx • phone_regex • high_entropy',
+          cats: 'Categories Masked: FACE (×2), PERSON, DOB, PHONE, SIGNATURE, ID/AADHAAR, MRZ/API_KEY',
+          stem: '../training/yolo/viva_preview/viva_1_pii_detection_5q42u_jbbmc_001630'
+        },
+        {
+          name: 'pan_1.8k_jyaxt_000341.jpg',
+          meta: '8 detections • 4,685 ms • Zero-Leak: True',
+          detectors: 'yolo26_id_onnx • pan_regex • layoutlmv3_onnx • opencv_haar_face',
+          cats: 'Categories Masked: PAN, PERSON (×4), SIGNATURE, DOB, FACE',
+          stem: '../training/yolo/viva_preview/viva_2_pan_1.8k_jyaxt_000341'
+        },
+        {
+          name: 'adhaar_pan_8i10k_000293.jpg',
+          meta: '6 detections • 3,106 ms • Zero-Leak: True',
+          detectors: 'verhoeff • email_regex • high_entropy • layoutlmv3_onnx • yolo26_id_onnx',
+          cats: 'Categories Masked: AADHAAR (Verhoeff), ADDRESS (Tamil + English), EMAIL, API_KEY (×2), PASSWORD',
+          stem: '../training/yolo/viva_preview/viva_3_adhaar_pan_8i10k_000293'
+        },
+        {
+          name: 'pii_detection_5q42u_jbbmc_001973.jpg',
+          meta: '8 detections • 7,095 ms • Zero-Leak: True',
+          detectors: 'verhoeff • phone_regex • high_entropy • yolo26_id_onnx',
+          cats: 'Categories Masked: AADHAAR (×2), ADDRESS (×2), PERSON, PHONE, FACE, API_KEY',
+          stem: '../training/yolo/viva_preview/viva_4_pii_detection_5q42u_jbbmc_001973'
+        },
+        {
+          name: 'pii_detection_5q42u_jbbmc_001770.jpg',
+          meta: '8 detections • 3,974 ms • Zero-Leak: True',
+          detectors: 'yolo26_id_onnx • pan_regex • layoutlmv3_onnx • opencv_haar_face',
+          cats: 'Categories Masked: PAN, PERSON (×4), SIGNATURE, DOB, FACE (Low-Light Card)',
+          stem: '../training/yolo/viva_preview/viva_5_pii_detection_5q42u_jbbmc_001770'
+        },
+        {
+          name: 'midv500_000007.tif',
+          meta: '6 detections • 7,714 ms • Zero-Leak: True',
+          detectors: 'yolo26_id_onnx • high_entropy',
+          cats: 'Categories Masked: FACE (×2 incl. ghost portrait), SIGNATURE, PERSON, ID/AADHAAR, API_KEY',
+          stem: '../training/yolo/viva_preview/viva_6_midv500_000007'
+        }
+      ];
+
+      document.querySelectorAll('#top6-tabs .sim-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#top6-tabs .sim-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const item = top6List[Number(btn.dataset.vidx)];
+          document.getElementById('v6-name').textContent = item.name;
+          document.getElementById('v6-meta').textContent = item.meta;
+          document.getElementById('v6-detectors').textContent = item.detectors;
+          document.getElementById('v6-cats').textContent = item.cats;
+          document.getElementById('v6-before').src = item.stem + '_before.png';
+          document.getElementById('v6-overlay').src = item.stem + '_overlay.png';
+          document.getElementById('v6-after').src = item.stem + '_sanitized.png';
+        });
+      });
+
+      buildOverview();
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>

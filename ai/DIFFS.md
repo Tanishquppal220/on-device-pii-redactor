@@ -16,3 +16,7 @@
 | 2026-12-06 | `dafeb91` | T-008 | Added BlazeFace Tasks API (`L-FQ1`–`L-FQ3`), Haar fallback, multi-QR detector, `test_faces_qr.py` | Gemini 4 Hydrogen | yes |
 | 2026-12-07 | `6ecfe9e` | T-009 | Added basis-padded black masking, pixelate+blur faces, Zero-Leak verifier (`L-MV1`–`L-MV4`) | Gemini 4 Hydrogen | yes |
 | 2026-12-07 | `64fd3fd` | T-010 | Added `RedactionPipeline`, `pii-redact` CLI, cross-layer dedup, remediation, `test_pipeline_e2e.py` | Gemini 4 Hydrogen | yes |
+| 2026-12-10 | `806957b` | T-011 | Added disjoint `benchmark.py`, Colab `LayoutLMv3` notebook, and holdout artifacts | Gemini 4 Hydrogen | yes |
+| 2026-12-10 | `18496a6` | T-012 | Added zero-telemetry Streamlit showcase UI (`ui_app.py`, `ui_helpers.py`) and tests | Gemini 4 Hydrogen | yes |
+| 2026-12-10 | `26c11ec` | swarm-upgrade | Added `YOLO26n` ONNX detector, `.env` value slicing, `RapidOCR` 180° fix, cropped verification, and technical docs | Gemini 4 Hydrogen | yes |
+| 2026-12-10 | `HEAD` | viva-prep | Added `scripts/select_viva_images.py` + tests, curated Top-6 validation set (1,113 archived), redesigned `docs/viva_presentation.html`, added `docs/viva_guide.html`, `docs/VIVA_QUESTIONS_AND_ANSWERS.md`, `docs/PRESENTATION_SCRIPT.md` | Gemini 4 Hydrogen | yes |
