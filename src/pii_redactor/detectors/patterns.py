@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from pii_redactor.detectors.base import merge_word_geometry
+from pii_redactor.detectors.base import geometry_for_char_range
 from pii_redactor.detectors.checksums import (
     is_valid_card_iin,
     luhn_validate,
@@ -14,14 +14,13 @@ from pii_redactor.detectors.checksums import (
     verhoeff_validate,
 )
 from pii_redactor.models import Detection, DetectionType, TextLine
-from pii_redactor.ocr.line_builder import word_boxes_for_char_range
 
 _BEARER_RE = re.compile(r"\bBearer\s+([A-Za-z0-9._~+/=-]{16,})")
 _KNOWN_KEY_RE = re.compile(
     r"(?<![A-Za-z0-9_-])(?:"
     r"sk-(?:live-|test-)?[A-Za-z0-9_-]{16,}"
-    r"|sk_(?:live|test)_[A-Za-z0-9]{12,}"
-    r"|gh[pousr]_[A-Za-z0-9_]{20,}"
+    r"|sk_(?:live|test)_[A-Za-z0-9_-]{12,}"
+    r"|gh[pousr]_[A-Za-z0-9_]{16,}"
     r"|github_pat_[A-Za-z0-9_]{20,}"
     r"|AIza[0-9A-Za-z_-]{20,}"
     r"|(?:AKIA|ASIA)[0-9A-Z]{16}"
@@ -57,7 +56,10 @@ _CARD_CONTEXT_RE = re.compile(
 )
 
 _HIGH_ENTROPY_MIN_LEN = 20
+_ASSIGNED_ENTROPY_MIN_LEN = 12
 _HIGH_ENTROPY_THRESHOLD = 3.7
+_BASE64_TOKEN_RE = re.compile(r"^[A-Za-z0-9+/=]{20,}$")
+_PLACEHOLDER_TOKEN_RE = re.compile(r"^(?:<[^>]+>|\$\{[^}]+\}|\{\{[^}]+\}\})$")
 
 
 def _overlaps_claimed(start: int, end: int, claimed: Sequence[tuple[int, int]]) -> bool:
@@ -87,10 +89,10 @@ def _emit_detection(
     detections: list[Detection],
 ) -> None:
     """Map character span [start, end) to geometry and append Detection."""
-    matched_words = word_boxes_for_char_range(line, start, end)
-    if not matched_words:
+    geom = geometry_for_char_range(line, start, end)
+    if geom is None:
         return
-    box, polygon = merge_word_geometry(matched_words)
+    box, polygon = geom
     claimed.append((start, end))
     detections.append(
         Detection(
@@ -103,22 +105,49 @@ def _emit_detection(
     )
 
 
-def _is_generic_high_entropy_secret(token: str) -> bool:
-    """Return True if an unprefixed token looks like a random API secret/token."""
-    if len(token) < _HIGH_ENTROPY_MIN_LEN:
+def _is_generic_high_entropy_secret(token: str, *, is_assigned: bool = False) -> bool:
+    """Return True if an unprefixed or assigned token looks like a random API secret/token."""
+    if not token or _PLACEHOLDER_TOKEN_RE.match(token):
         return False
     lower = token.lower()
-    if "://" in lower or lower.startswith(("http:", "https:")) or "/" in token:
+    if "://" in lower or lower.startswith(("http:", "https:")):
+        return False
+    if token.startswith(("/", "./", "../", "~/")):
         return False
     if _UUID_RE.match(token):
         return False
 
     has_digit = any("0" <= ch <= "9" for ch in token)
-    has_alpha = any(ch.isalpha() for ch in token)
+    has_lower = any("a" <= ch <= "z" for ch in token)
+    has_upper = any("A" <= ch <= "Z" for ch in token)
+    has_alpha = has_lower or has_upper
     if not (has_digit and has_alpha):
         return False
 
-    return shannon_entropy(token) >= _HIGH_ENTROPY_THRESHOLD
+    entropy = shannon_entropy(token)
+    if "/" in token:
+        if "." in token:
+            return False
+        if is_assigned:
+            return len(token) >= 14 and entropy >= _HIGH_ENTROPY_THRESHOLD
+        if not _BASE64_TOKEN_RE.match(token):
+            return False
+        if "+" in token or token.endswith("="):
+            return entropy >= _HIGH_ENTROPY_THRESHOLD
+        return len(token) >= 24 and has_upper and has_lower and entropy >= 4.2
+
+    if is_assigned:
+        if len(token) < _ASSIGNED_ENTROPY_MIN_LEN:
+            return False
+        if len(token) < 16:
+            return has_upper and has_lower and entropy >= 3.45
+        return entropy >= _HIGH_ENTROPY_THRESHOLD
+
+    if len(token) < 16:
+        return False
+    if len(token) < _HIGH_ENTROPY_MIN_LEN:
+        return has_upper and has_lower and entropy >= 3.9
+    return entropy >= _HIGH_ENTROPY_THRESHOLD
 
 
 def _detect_on_line(line: TextLine) -> list[Detection]:
@@ -179,13 +208,17 @@ def _detect_on_line(line: TextLine) -> list[Detection]:
                 line, start, end, DetectionType.PAN, "pan_regex", 0.97, claimed, detections
             )
 
-    # 5. Email addresses.
+    # 5. Email addresses (skip URL authority user:pass@host credentials).
     for match in _EMAIL_RE.finditer(text):
         start, end = match.span()
-        if not _overlaps_claimed(start, end, claimed):
-            _emit_detection(
-                line, start, end, DetectionType.EMAIL, "email_regex", 0.98, claimed, detections
-            )
+        if _overlaps_claimed(start, end, claimed):
+            continue
+        tok_left = text.rfind(" ", 0, start) + 1
+        if "://" in text[tok_left:start]:
+            continue
+        _emit_detection(
+            line, start, end, DetectionType.EMAIL, "email_regex", 0.98, claimed, detections
+        )
 
     # 6. Phone numbers (Indian mobile & formatted international).
     for regex in (_PHONE_INDIAN_RE, _PHONE_INTL_RE):
@@ -203,10 +236,17 @@ def _detect_on_line(line: TextLine) -> list[Detection]:
     for match in _TOKEN_RE.finditer(text):
         tok_start, tok_end = match.span()
         token_text = match.group(0)
+        is_assigned = False
         if "=" in token_text:
             eq_idx = token_text.index("=")
             tok_start += eq_idx + 1
             token_text = token_text[eq_idx + 1 :]
+            is_assigned = True
+        elif ":" in token_text and "://" not in token_text:
+            col_idx = token_text.index(":")
+            tok_start += col_idx + 1
+            token_text = token_text[col_idx + 1 :]
+            is_assigned = True
 
         stripped = token_text.strip("\"',;()[]{}")
         if not stripped:
@@ -217,7 +257,7 @@ def _detect_on_line(line: TextLine) -> list[Detection]:
 
         if _overlaps_claimed(val_start, val_end, claimed):
             continue
-        if _is_generic_high_entropy_secret(stripped):
+        if _is_generic_high_entropy_secret(stripped, is_assigned=is_assigned):
             _emit_detection(
                 line,
                 val_start,

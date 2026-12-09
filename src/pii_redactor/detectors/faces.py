@@ -198,6 +198,27 @@ class BlazeFaceDetector:
         return _deduplicate_detections(detections)
 
 
+def _resolve_haar_cascade_path(cascade_path: Path | str | None) -> Path | None:
+    """Resolve OpenCV Haar cascade XML path safely across OpenCV 4 and 5."""
+    if cascade_path is not None:
+        return Path(cascade_path)
+
+    data_mod = getattr(cv2, "data", None)
+    haarcascades = getattr(data_mod, "haarcascades", None)
+    if isinstance(haarcascades, str) and haarcascades:
+        candidate = Path(haarcascades) / "haarcascade_frontalface_default.xml"
+        if candidate.is_file():
+            return candidate
+
+    cv2_file = getattr(cv2, "__file__", None)
+    if isinstance(cv2_file, str) and cv2_file:
+        candidate = Path(cv2_file).resolve().parent / "data" / "haarcascade_frontalface_default.xml"
+        if candidate.is_file():
+            return candidate
+
+    return None
+
+
 class HaarCascadeFaceDetector:
     """Zero-download offline OpenCV Haar Cascade face detector fallback."""
 
@@ -209,29 +230,43 @@ class HaarCascadeFaceDetector:
         min_neighbors: int = 5,
         min_size: tuple[int, int] = (24, 24),
     ) -> None:
-        resolved = (
-            Path(cascade_path)
-            if cascade_path is not None
-            else (
-                Path(cv2.__file__).resolve().parent
-                / "data"
-                / "haarcascade_frontalface_default.xml"
-            )
-        )
-        if not resolved.is_file():
-            raise FaceModelNotFoundError(f"Missing OpenCV Haar cascade at '{resolved}'.")
-        self._cascade = cv2.CascadeClassifier(str(resolved))
+        self._explicit_cascade_path = Path(cascade_path) if cascade_path is not None else None
         self._scale_factor = scale_factor
         self._min_neighbors = min_neighbors
         self._min_size = min_size
+        self._cascade: Any | None = None
+
+        if self._explicit_cascade_path is not None and not self._explicit_cascade_path.is_file():
+            raise FaceModelNotFoundError(
+                f"Missing OpenCV Haar cascade at '{self._explicit_cascade_path}'."
+            )
+
+        cascade_cls = getattr(cv2, "CascadeClassifier", None)
+        resolved = _resolve_haar_cascade_path(self._explicit_cascade_path)
+        if callable(cascade_cls) and resolved is not None and resolved.is_file():
+            cascade = cascade_cls(str(resolved))
+            empty_fn = getattr(cascade, "empty", None)
+            if not (callable(empty_fn) and empty_fn()):
+                self._cascade = cascade
 
     @property
     def name(self) -> str:
         """Backend identifier."""
         return "opencv_haar_face"
 
+    def is_available(self) -> bool:
+        """Return True iff OpenCV CascadeClassifier and a local cascade XML are available."""
+        if self._cascade is None:
+            return False
+        if not callable(getattr(cv2, "CascadeClassifier", None)):
+            return False
+        resolved = _resolve_haar_cascade_path(self._explicit_cascade_path)
+        return resolved is not None and resolved.is_file()
+
     def detect_faces(self, prepared: PreparedImage, *, angle_deg: float = 0.0) -> list[Detection]:
         """Run Haar cascade on upright/deskewed grayscale image and map boxes back."""
+        if not self.is_available() or self._cascade is None:
+            return []
         upright_rgb, inv_mat = _rotate_upright_with_inverse(prepared.original_rgb, angle_deg)
         gray = cv2.cvtColor(upright_rgb, cv2.COLOR_RGB2GRAY)
         rects = self._cascade.detectMultiScale(
@@ -278,10 +313,20 @@ class AdaptiveFaceDetector:
         """Active face backend identifier."""
         return self._blazeface.name if self._blazeface.is_available() else "opencv_haar_face"
 
+    def _get_fallback(self) -> HaarCascadeFaceDetector:
+        if self._fallback is None:
+            self._fallback = HaarCascadeFaceDetector()
+        return self._fallback
+
+    def is_available(self) -> bool:
+        """Return True iff BlazeFace or the OpenCV Haar fallback is available."""
+        return self._blazeface.is_available() or self._get_fallback().is_available()
+
     def detect_faces(self, prepared: PreparedImage, *, angle_deg: float = 0.0) -> list[Detection]:
         """Detect faces using BlazeFace if available locally, else Haar cascade."""
         if self._blazeface.is_available():
             return self._blazeface.detect_faces(prepared, angle_deg=angle_deg)
-        if self._fallback is None:
-            self._fallback = HaarCascadeFaceDetector()
-        return self._fallback.detect_faces(prepared, angle_deg=angle_deg)
+        fallback = self._get_fallback()
+        if not fallback.is_available():
+            return []
+        return fallback.detect_faces(prepared, angle_deg=angle_deg)

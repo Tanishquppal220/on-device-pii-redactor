@@ -21,6 +21,7 @@ from pii_redactor.ocr import (
     estimate_dominant_angle,
     word_boxes_for_char_range,
 )
+from pii_redactor.ocr.base import split_phrase_into_words
 from pii_redactor.prep import load_and_prepare
 
 
@@ -272,3 +273,102 @@ def test_real_rapidocr_handles_45_60_and_180_degree_rotated_photos() -> None:
             pwd_label = next(w for w in words if "Password" in w.text)
             secret_word = next(w for w in words if "Secret99" in w.text)
             assert secret_word.box.x < pwd_label.box.x
+
+
+def test_split_phrase_into_words_normalizes_br_bl_tl_tr_polygon_direction() -> None:
+    rgb = np.full((200, 620, 3), 255, dtype=np.uint8)
+    prepared = load_and_prepare(rgb, upscale_min_width=0, upscale_min_dim=0)
+    phrase_poly = ((548.0, 114.0), (41.0, 114.0), (41.0, 94.0), (548.0, 94.0))
+    phrase_xywh = (41.0, 94.0, 507.0, 20.0)
+
+    upright_words = split_phrase_into_words(
+        "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+        phrase_xywh,
+        0.98,
+        prepared,
+        char_polygons=None,
+        phrase_polygon=phrase_poly,
+        is_upside_down=False,
+    )
+    assert len(upright_words) == 1
+    assert upright_words[0].polygon is not None
+    assert upright_words[0].polygon[0][0] < upright_words[0].polygon[1][0]
+
+    upside_down_words = split_phrase_into_words(
+        "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+        phrase_xywh,
+        0.98,
+        prepared,
+        char_polygons=None,
+        phrase_polygon=phrase_poly,
+        is_upside_down=True,
+    )
+    assert len(upside_down_words) == 1
+    assert upside_down_words[0].polygon is not None
+    assert upside_down_words[0].polygon[0][0] > upside_down_words[0].polygon[1][0]
+
+
+def test_rapidocr_cls_majority_upright_rejects_false_180_outlier_and_flips_1_0() -> None:
+    rgb = np.full((260, 420, 3), 240, dtype=np.uint8)
+    prepared = load_and_prepare(rgb, upscale_min_width=0, upscale_min_dim=0)
+
+    def _make_row(y: int, phrase: str) -> list[Any]:
+        char_polys = [
+            [[20 + i * 12, y], [32 + i * 12, y], [32 + i * 12, y + 20], [20 + i * 12, y + 20]]
+            for i in range(len(phrase))
+        ]
+        end_x = 20.0 + len(phrase) * 12.0
+        return [
+            [[20.0, float(y)], [end_x, float(y)], [end_x, float(y + 20)], [20.0, float(y + 20)]],
+            phrase,
+            0.98,
+            char_polys,
+        ]
+
+    class _FakeClsRapidOCREngine:
+        def __init__(self, cls_votes: list[tuple[str, float]]) -> None:
+            self._cls_votes = cls_votes
+
+        def __call__(
+            self, img_bgr: NDArray[np.uint8], **kwargs: Any
+        ) -> tuple[list[Any], list[float]]:
+            assert kwargs.get("return_word_box") is True
+            rows = [
+                _make_row(20, "ENV=1"),
+                _make_row(60, "MODE=dev"),
+                _make_row(100, "PORT=8080"),
+                _make_row(140, "KEY=SECRET99"),
+            ]
+            return rows, [0.01]
+
+        def get_crop_img_list(
+            self, bgr_image: NDArray[np.uint8], np_polys: list[NDArray[np.float32]]
+        ) -> list[NDArray[np.uint8]]:
+            return [bgr_image[:10, :10] for _ in np_polys]
+
+        def text_cls(
+            self, crops: list[NDArray[np.uint8]]
+        ) -> tuple[list[NDArray[np.uint8]], list[tuple[str, float]], float]:
+            return crops, self._cls_votes, 0.001
+
+    # False '180' at 0.89 amidst strong '0' votes must stay upright (char_polys NOT reversed).
+    upright_backend = RapidOCRBackend(
+        engine=_FakeClsRapidOCREngine(
+            [("0", 0.99), ("0", 0.98), ("0", 1.0), ("180", 0.89)]
+        )
+    )
+    upright_words = upright_backend.extract_words(prepared)
+    key_word = next(w for w in upright_words if w.text == "KEY=SECRET99")
+    assert key_word.polygon is not None
+    assert key_word.polygon[0][0] < key_word.polygon[1][0]
+
+    # Genuine '180' at 1.0 flips cleanly even amidst '0' votes (char_polys reversed -> R-to-L).
+    flipped_backend = RapidOCRBackend(
+        engine=_FakeClsRapidOCREngine(
+            [("0", 0.99), ("0", 0.98), ("0", 1.0), ("180", 1.0)]
+        )
+    )
+    flipped_words = flipped_backend.extract_words(prepared)
+    flipped_key_word = next(w for w in flipped_words if w.text == "KEY=SECRET99")
+    assert flipped_key_word.polygon is not None
+    assert flipped_key_word.polygon[0][0] > flipped_key_word.polygon[1][0]

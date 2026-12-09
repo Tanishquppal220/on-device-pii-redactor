@@ -15,7 +15,8 @@ from pii_redactor.detectors import (
     verhoeff_compute_check_digit,
     verhoeff_validate,
 )
-from pii_redactor.models import BoundingBox, DetectionType, TextLine, WordBox
+from pii_redactor.detectors.base import slice_word_geometry
+from pii_redactor.models import BoundingBox, DetectionType, Polygon, TextLine, WordBox
 from pii_redactor.ocr import build_lines
 
 
@@ -204,3 +205,95 @@ def test_rotated_45_deg_aadhaar_emits_tight_oriented_polygon_r7() -> None:
     oriented_thickness = math.hypot(p3[0] - p0[0], p3[1] - p0[1])
     assert oriented_thickness < 30.0
     assert det.box.height > 80
+
+
+def test_env_glued_known_and_generic_keys_slice_value_only() -> None:
+    cases = [
+        ("API_KEY=ghp_AbCdEf1234567890XyZ12", "API_KEY", "api_key_prefix"),
+        ("STRIPE_API_KEY=sk_live_51Habc123def456", "STRIPE_API_KEY", "api_key_prefix"),
+        ("GITHUB_CLIENT_SECRET=9a8b7c6d5e4f3g2h", "GITHUB_CLIENT_SECRET", "high_entropy"),
+        ("CUSTOM_SECRET=aB3/cD9+eF2gH5jK", "CUSTOM_SECRET", "high_entropy"),
+        ("API_SECRET=q9W8e7R6t5Y4u3I2o1P0a9S8", "API_SECRET", "high_entropy"),
+    ]
+    for env_tok, key_name, expected_method in cases:
+        line = _line_from_tokens([env_tok])
+        dets = detect_rule_pii([line])
+        assert len(dets) == 1, f"Expected 1 detection for {env_tok!r}, got {dets}"
+        det = dets[0]
+        assert det.category == DetectionType.API_KEY
+        assert det.method == expected_method
+        # _line_from_tokens starts at x=20 with 10px per character.
+        label_end_x = 20 + len(key_name) * 10
+        assert det.box.x > label_end_x
+        assert det.box.x <= label_end_x + 20
+        assert det.box.x2 == 20 + len(env_tok) * 10
+
+    # Bearer token masks strictly the token value, not 'Bearer'.
+    bearer_line = _line_from_tokens(["Bearer", "tok9a8b7c6d5e4f3g2h1j0"])
+    bearer_dets = detect_rule_pii([bearer_line])
+    assert len(bearer_dets) == 1
+    assert bearer_dets[0].box == bearer_line.words[1].box
+
+    # URL credentials must NOT trigger false EMAIL detection covering @host.
+    url_line = _line_from_tokens(["REDIS_URL=redis://user:pass@host.example.com"])
+    assert detect_rule_pii([url_line]) == []
+
+
+def test_subword_slice_oriented_and_char_polygons() -> None:
+    # -45 degree rotated WordBox sliced strictly after 'API_KEY='.
+    text = "API_KEY=ghp_1234567890abcdef"
+    rad = math.radians(-45.0)
+    ux, uy = math.cos(rad), math.sin(rad)
+    vx, vy = -uy, ux
+    cx, cy, hw, hh = 250.0, 300.0, 140.0, 10.0
+    corners: Polygon = (
+        (round(cx - hw * ux - hh * vx), round(cy - hw * uy - hh * vy)),
+        (round(cx + hw * ux - hh * vx), round(cy + hw * uy - hh * vy)),
+        (round(cx + hw * ux + hh * vx), round(cy + hw * uy + hh * vy)),
+        (round(cx - hw * ux + hh * vx), round(cy - hw * uy + hh * vy)),
+    )
+    xs = [pt[0] for pt in corners]
+    ys = [pt[1] for pt in corners]
+    rot_word = WordBox(
+        text=text,
+        box=BoundingBox(x=min(xs), y=min(ys), width=max(xs) - min(xs), height=max(ys) - min(ys)),
+        confidence=0.98,
+        polygon=corners,
+    )
+    val_box, val_poly = slice_word_geometry(rot_word, len("API_KEY="), len(text))
+    assert val_poly is not None and len(val_poly) == 4
+    full_us = [pt[0] * ux + pt[1] * uy for pt in corners]
+    val_us = [pt[0] * ux + pt[1] * uy for pt in val_poly]
+    assert min(val_us) > min(full_us) + 60.0
+    assert val_box.width < rot_word.box.width
+
+    # Polygon=None fallback and optional char_polygons precision path.
+    plain_word = WordBox(
+        text="KEY=SECRET12",
+        box=BoundingBox(x=10, y=20, width=120, height=20),
+        confidence=0.95,
+        polygon=None,
+    )
+    sub_box, sub_poly = slice_word_geometry(plain_word, 4, 12)
+    assert sub_poly is None
+    # Key label "KEY" ends around x=40; safety margin stays past it while covering "SECRET12".
+    assert 40 < sub_box.x <= 50
+    assert sub_box.x2 == 130
+
+    class _CharWordBox(WordBox):
+        char_polygons: tuple[Polygon, ...]
+
+    char_polys = tuple(
+        ((10 + i * 10, 20), (20 + i * 10, 20), (20 + i * 10, 40), (10 + i * 10, 40))
+        for i in range(len("KEY=SECRET12"))
+    )
+    char_word = _CharWordBox(
+        text="KEY=SECRET12",
+        box=BoundingBox(x=10, y=20, width=120, height=20),
+        confidence=0.99,
+        polygon=((10, 20), (130, 20), (130, 40), (10, 40)),
+        char_polygons=char_polys,
+    )
+    c_box, c_poly = slice_word_geometry(char_word, 4, 12)
+    assert c_box == BoundingBox(x=50, y=20, width=80, height=20)
+    assert c_poly == ((50, 20), (130, 20), (130, 40), (50, 40))

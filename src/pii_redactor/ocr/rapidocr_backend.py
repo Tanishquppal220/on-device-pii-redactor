@@ -27,7 +27,7 @@ class RapidOCRBackend:
         self,
         *,
         min_confidence: float = 0.35,
-        cls_upside_down_threshold: float = 0.7,
+        cls_upside_down_threshold: float = 0.92,
         engine: RapidOCREngine | None = None,
     ) -> None:
         if not 0.0 <= min_confidence <= 1.0:
@@ -63,11 +63,19 @@ class RapidOCRBackend:
         np_polys = [np.asarray(poly, dtype=np.float32) for poly in phrase_polys]
         crops = engine.get_crop_img_list(bgr_image, np_polys)
         _, cls_res, _ = engine.text_cls(crops)
+        upright_votes = sum(
+            1 for entry in cls_res if str(entry[0]) == "0" and float(entry[1]) >= 0.90
+        )
+        effective_threshold = (
+            max(self._cls_threshold, 0.98)
+            if len(cls_res) >= 3 and upright_votes > 0.6 * len(cls_res)
+            else self._cls_threshold
+        )
         flags: list[bool] = []
         for entry in cls_res:
             label = str(entry[0])
             score = float(entry[1])
-            flags.append(label == "180" and score >= self._cls_threshold)
+            flags.append(label == "180" and score >= effective_threshold)
         return flags
 
     def _run_on_rgb(self, rgb_image: NDArray[np.uint8], prepared: PreparedImage) -> list[WordBox]:

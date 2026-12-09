@@ -30,6 +30,9 @@ class DetectionType(StrEnum):
     AADHAAR = "AADHAAR"
     PAN = "PAN"
     CREDIT_CARD = "CREDIT_CARD"
+    DRIVING_LICENSE = "DRIVING_LICENSE"
+    PASSPORT = "PASSPORT"
+    DOB = "DOB"
     EMAIL = "EMAIL"
     PHONE = "PHONE"
     API_KEY = "API_KEY"
@@ -40,6 +43,7 @@ class DetectionType(StrEnum):
     ADDRESS = "ADDRESS"
     ORG = "ORG"
     FACE = "FACE"
+    SIGNATURE = "SIGNATURE"
     QR_CODE = "QR_CODE"
 
 

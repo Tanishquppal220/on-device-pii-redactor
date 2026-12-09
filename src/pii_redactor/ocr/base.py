@@ -134,7 +134,7 @@ def _resolve_reading_basis(
             dx, dy = e2_dx, e2_dy
         else:
             dx, dy = e1_dx, e1_dy
-        if is_upside_down:
+        if (not is_upside_down and dx < -1e-6) or (is_upside_down and dx > 1e-6):
             dx, dy = -dx, -dy
 
     norm = math.hypot(dx, dy)

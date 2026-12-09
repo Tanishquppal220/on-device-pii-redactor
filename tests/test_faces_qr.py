@@ -93,11 +93,80 @@ def test_blazeface_missing_model_and_adaptive_haar_fallback_l_fq1(tmp_path: Path
 
     haar = HaarCascadeFaceDetector()
     assert isinstance(haar, FaceBackend)
+    assert haar.is_available() is callable(getattr(cv2, "CascadeClassifier", None))
     assert haar.detect_faces(prepared) == []
 
     adaptive = AdaptiveFaceDetector(missing_path)
     assert adaptive.name == "opencv_haar_face"
+    assert adaptive.is_available() is haar.is_available()
     assert adaptive.detect_faces(prepared) == []
+
+
+def test_haar_degrades_gracefully_without_cascade_or_cv2_data(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    rgb = np.full((240, 320, 3), 240, dtype=np.uint8)
+    prepared = load_and_prepare(rgb, upscale_min_width=0, upscale_min_dim=0)
+
+    monkeypatch.delattr(cv2, "CascadeClassifier", raising=False)
+    monkeypatch.delattr(cv2, "data", raising=False)
+    monkeypatch.setattr(cv2, "__file__", None, raising=False)
+
+    haar = HaarCascadeFaceDetector()
+    assert haar.is_available() is False
+    assert haar.detect_faces(prepared) == []
+
+    adaptive = AdaptiveFaceDetector(tmp_path / "missing_blaze.tflite")
+    assert adaptive.is_available() is False
+    assert adaptive.detect_faces(prepared) == []
+
+    with pytest.raises(FaceModelNotFoundError, match="Missing OpenCV Haar cascade"):
+        HaarCascadeFaceDetector(cascade_path=tmp_path / "missing_cascade.xml")
+
+
+def test_haar_detects_when_cascade_classifier_is_available(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cascade_xml = tmp_path / "haarcascade_frontalface_default.xml"
+    cascade_xml.write_text("<opencv_storage/>", encoding="utf-8")
+
+    class _FakeCascade:
+        def __init__(self, path: str) -> None:
+            self.path = path
+
+        def empty(self) -> bool:
+            return False
+
+        def detectMultiScale(
+            self,
+            gray: NDArray[np.uint8],
+            *,
+            scaleFactor: float,
+            minNeighbors: int,
+            minSize: tuple[int, int],
+        ) -> list[tuple[int, int, int, int]]:
+            assert gray.ndim == 2
+            assert scaleFactor > 1.0
+            assert minNeighbors >= 1
+            assert minSize == (24, 24)
+            return [(40, 50, 80, 80)]
+
+    monkeypatch.setattr(cv2, "CascadeClassifier", _FakeCascade, raising=False)
+
+    haar = HaarCascadeFaceDetector(cascade_path=cascade_xml)
+    assert haar.is_available() is True
+
+    rgb = np.full((240, 320, 3), 240, dtype=np.uint8)
+    prepared = load_and_prepare(rgb, upscale_min_width=0, upscale_min_dim=0)
+    dets = haar.detect_faces(prepared)
+    assert len(dets) == 1
+    assert dets[0].category == DetectionType.FACE
+    assert dets[0].method == "opencv_haar_face"
+    assert dets[0].box == BoundingBox(x=40, y=50, width=80, height=80)
+
+    adaptive = AdaptiveFaceDetector(tmp_path / "missing_blaze.tflite")
+    assert adaptive.is_available() is True
+    assert len(adaptive.detect_faces(prepared)) == 1
 
 
 def test_blazeface_uprights_rotated_photo_and_maps_back_l_fq2() -> None:

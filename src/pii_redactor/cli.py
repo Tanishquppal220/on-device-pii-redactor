@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 
 from pii_redactor.detectors import ModelNotFoundError
+from pii_redactor.masking import RedactionStyle
 from pii_redactor.ocr import OCRBackend, RapidOCRBackend, TesseractBackend
 from pii_redactor.pipeline import PipelineMode, redact_image
 from pii_redactor.prep import ImagePrepError
@@ -51,6 +52,21 @@ def redact_cmd(
         PipelineMode,
         typer.Option("--mode", "-m", help="Pipeline mode: auto, fast, or full."),
     ] = PipelineMode.AUTO,
+    style: Annotated[
+        RedactionStyle,
+        typer.Option(
+            "--style",
+            "-s",
+            help="Replacement style: placeholder (<TAG> badges) or black (solid black boxes).",
+        ),
+    ] = RedactionStyle.PLACEHOLDER,
+    strict_verify: Annotated[
+        bool,
+        typer.Option(
+            "--strict-verify",
+            help="Re-scan the full image (OCR + NER) instead of fast cropped-region verify.",
+        ),
+    ] = False,
     ocr: Annotated[
         OCRChoice,
         typer.Option("--ocr", help="Local OCR engine: rapidocr or tesseract."),
@@ -85,6 +101,8 @@ def redact_cmd(
             out_path=resolved_out,
             audit_path=audit,
             mode=mode,
+            style=style,
+            strict_verify=strict_verify,
             ocr_backend=_build_ocr_backend(ocr),
             model_dir=model_dir,
         )

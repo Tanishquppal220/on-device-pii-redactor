@@ -1,0 +1,29 @@
+{
+  "model_name": "yolo26n_id_fields",
+  "input_size": 640,
+  "conf_threshold": 0.3,
+  "output_format": "end2end_nms_free_xyxy_conf_cls",
+  "output_shape": [
+    1,
+    1000,
+    6
+  ],
+  "id2label": {
+    "0": "PERSON_NAME",
+    "1": "ID_NUMBER",
+    "2": "DOB",
+    "3": "ADDRESS",
+    "4": "PHOTO",
+    "5": "SIGNATURE",
+    "6": "PASSPORT_MRZ"
+  },
+  "label2id": {
+    "PERSON_NAME": 0,
+    "ID_NUMBER": 1,
+    "DOB": 2,
+    "ADDRESS": 3,
+    "PHOTO": 4,
+    "SIGNATURE": 5,
+    "PASSPORT_MRZ": 6
+  }
+}

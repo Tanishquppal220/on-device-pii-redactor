@@ -1,0 +1,128 @@
+{
+  "base_model": "yolo26n.pt",
+  "hardware": "Tesla T4",
+  "training_seconds": 2031.85,
+  "hyperparameters": {
+    "epochs": 35,
+    "batch_size": 16,
+    "imgsz": 640,
+    "conf_threshold": 0.3
+  },
+  "dataset_counts": {
+    "splits": {
+      "train": 2297,
+      "valid": 1119,
+      "test": 746
+    },
+    "sources": {
+      "pii_detection_5q42u_jbbmc": 2942,
+      "adhaar_pan_8i10k": 363,
+      "pan_1.8k_jyaxt": 443,
+      "midv500": 414
+    },
+    "class_instances": {
+      "ID_NUMBER": 5678,
+      "PERSON_NAME": 4727,
+      "PHOTO": 2868,
+      "DOB": 1801,
+      "SIGNATURE": 2131,
+      "ADDRESS": 459
+    }
+  },
+  "baseline_holdout": {
+    "precision": 0.1326,
+    "recall": 0.075,
+    "map50": 0.0099,
+    "per_class": {
+      "PERSON_NAME": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0
+      },
+      "ID_NUMBER": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0
+      },
+      "DOB": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0
+      },
+      "ADDRESS": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0
+      },
+      "PHOTO": {
+        "precision": 0.7956,
+        "recall": 0.4499,
+        "map50": 0.3579
+      },
+      "SIGNATURE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0
+      },
+      "PASSPORT_MRZ": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0
+      }
+    }
+  },
+  "finetuned_holdout": {
+    "precision": 0.7529,
+    "recall": 0.7014,
+    "map50": 0.6428,
+    "map50_95": 0.4519,
+    "per_class": {
+      "PERSON_NAME": {
+        "precision": 0.7299,
+        "recall": 0.799,
+        "map50": 0.7258,
+        "map50_95": 0.5064
+      },
+      "ID_NUMBER": {
+        "precision": 0.7708,
+        "recall": 0.7269,
+        "map50": 0.6755,
+        "map50_95": 0.4731
+      },
+      "DOB": {
+        "precision": 0.5764,
+        "recall": 0.4202,
+        "map50": 0.3299,
+        "map50_95": 0.1826
+      },
+      "ADDRESS": {
+        "precision": 0.6248,
+        "recall": 0.5259,
+        "map50": 0.4294,
+        "map50_95": 0.3164
+      },
+      "PHOTO": {
+        "precision": 0.9615,
+        "recall": 0.9045,
+        "map50": 0.8889,
+        "map50_95": 0.7319
+      },
+      "SIGNATURE": {
+        "precision": 0.8539,
+        "recall": 0.832,
+        "map50": 0.807,
+        "map50_95": 0.5012
+      }
+    }
+  },
+  "onnx_verification": {
+    "output_shape": [
+      1,
+      1000,
+      6
+    ],
+    "model_size_mb": 9.45,
+    "mean_pytorch_onnx_iou": 1.0,
+    "cpu_onnx_ms_per_image": 77.15
+  }
+}

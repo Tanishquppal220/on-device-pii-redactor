@@ -37,7 +37,10 @@ logs/
 tmp/
 temp/
 
-# Binary ML weights (keep configs/metrics tracked, avoid large ONNX binaries in git)
+# Binary ML weights & raw/colab scratch datasets (keep configs/metrics tracked, avoid large binaries/archives)
 models/**/*.onnx
 models/**/*.onnx.data
+training/yolo/
+*.zip
+*.pt
 
