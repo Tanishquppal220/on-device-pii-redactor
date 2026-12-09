@@ -1,0 +1,199 @@
+{
+  "image_width": 880,
+  "image_height": 520,
+  "counts": {
+    "AADHAAR": 1,
+    "PASSWORD": 1,
+    "ADDRESS": 2,
+    "PERSON": 1,
+    "ORG": 1
+  },
+  "detections": [
+    {
+      "category": "AADHAAR",
+      "method": "verhoeff",
+      "box": {
+        "x": 65,
+        "y": 289,
+        "width": 261,
+        "height": 21
+      },
+      "confidence": 0.99,
+      "polygon": [
+        [
+          65,
+          290
+        ],
+        [
+          326,
+          290
+        ],
+        [
+          326,
+          310
+        ],
+        [
+          65,
+          310
+        ]
+      ]
+    },
+    {
+      "category": "PASSWORD",
+      "method": "label_neighbor",
+      "box": {
+        "x": 175,
+        "y": 380,
+        "width": 174,
+        "height": 20
+      },
+      "confidence": 0.92,
+      "polygon": [
+        [
+          175,
+          380
+        ],
+        [
+          348,
+          380
+        ],
+        [
+          348,
+          400
+        ],
+        [
+          175,
+          400
+        ]
+      ]
+    },
+    {
+      "category": "ADDRESS",
+      "method": "layoutlmv3_onnx",
+      "box": {
+        "x": 63,
+        "y": 154,
+        "width": 334,
+        "height": 21
+      },
+      "confidence": 0.9993510544300079,
+      "polygon": [
+        [
+          64,
+          153
+        ],
+        [
+          396,
+          154
+        ],
+        [
+          396,
+          176
+        ],
+        [
+          64,
+          175
+        ]
+      ]
+    },
+    {
+      "category": "PERSON",
+      "method": "layoutlmv3_onnx",
+      "box": {
+        "x": 64,
+        "y": 108,
+        "width": 165,
+        "height": 22
+      },
+      "confidence": 0.9989149570465088,
+      "polygon": [
+        [
+          64,
+          108
+        ],
+        [
+          228,
+          109
+        ],
+        [
+          228,
+          130
+        ],
+        [
+          64,
+          129
+        ]
+      ]
+    },
+    {
+      "category": "ORG",
+      "method": "layoutlmv3_onnx",
+      "box": {
+        "x": 207,
+        "y": 238,
+        "width": 165,
+        "height": 24
+      },
+      "confidence": 0.9973928332328796,
+      "polygon": [
+        [
+          208,
+          238
+        ],
+        [
+          371,
+          237
+        ],
+        [
+          371,
+          261
+        ],
+        [
+          208,
+          262
+        ]
+      ]
+    },
+    {
+      "category": "ADDRESS",
+      "method": "layoutlmv3_onnx",
+      "box": {
+        "x": 70,
+        "y": 195,
+        "width": 157,
+        "height": 19
+      },
+      "confidence": 0.9945347309112549,
+      "polygon": [
+        [
+          70,
+          195
+        ],
+        [
+          226,
+          195
+        ],
+        [
+          226,
+          214
+        ],
+        [
+          70,
+          214
+        ]
+      ]
+    }
+  ],
+  "timings_ms": {
+    "prep": 75.69,
+    "ocr": 4906.79,
+    "rules": 0.51,
+    "multimodal": 1647.06,
+    "faces_qr": 165.97,
+    "masking": 0.45,
+    "verification": 4615.02,
+    "total": 11411.48
+  },
+  "zero_leak_passed": true,
+  "residual_leaks_count": 0
+}
