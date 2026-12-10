@@ -20,3 +20,4 @@
 | 2026-12-10 | `18496a6` | T-012 | Added zero-telemetry Streamlit showcase UI (`ui_app.py`, `ui_helpers.py`) and tests | Gemini 4 Hydrogen | yes |
 | 2026-12-10 | `26c11ec` | swarm-upgrade | Added `YOLO26n` ONNX detector, `.env` value slicing, `RapidOCR` 180° fix, cropped verification, and technical docs | Gemini 4 Hydrogen | yes |
 | 2026-12-10 | `HEAD` | viva-prep | Added `scripts/select_viva_images.py` + tests, curated Top-6 validation set (1,113 archived), redesigned `docs/viva_presentation.html`, added `docs/viva_guide.html`, `docs/VIVA_QUESTIONS_AND_ANSWERS.md`, `docs/PRESENTATION_SCRIPT.md` | Gemini 4 Hydrogen | yes |
+| 2026-12-10 | `HEAD` | viva-study-guide | Added `docs/COMPUTER_VISION_VIVA_STUDY_GUIDE.md` covering project CV concepts, both training workflows, metrics, viva topics, and the unresolved YOLO output-shape mismatch | Gemini 4 Hydrogen | no |
