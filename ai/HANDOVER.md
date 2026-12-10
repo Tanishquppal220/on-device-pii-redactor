@@ -18,6 +18,7 @@ Viva-ready repository with curated Top-6 validation images in `training/yolo/ima
   - **Visual Viva Presentation & Study Guide Suite:**
     - Redesigned `docs/viva_presentation.html` in the clean Notion-editorial light theme (`StudentRank_Presentation.html` style) with 16 slides, custom inline SVG diagrams, interactive rule/mode/Top-6 widgets, Grid Overview (`G`), Viva Notes Drawer (`N`), PDF export, and Fullscreen (`F`) + floating fullscreen controls.
     - Created `docs/viva_guide.html` (interactive 5-layer visual explorer, CV/math visual cheat-sheet, filterable examiner Q&A flashcards, Top-6 live demo cards), `docs/VIVA_QUESTIONS_AND_ANSWERS.md`, and `docs/PRESENTATION_SCRIPT.md`, cross-linked from `README.md` and `docs/PROJECT_COMPLETE_GUIDE.md`.
+    - Added `docs/COMPUTER_VISION_VIVA_STUDY_GUIDE.md`, grounded in the architecture, model reports, training notebooks, and runtime code; it records the unresolved YOLO output-shape mismatch (`[1, 300, 6]` notebook assertion vs. `[1, 1000, 6]` bundle metadata).
 - In progress: None.
 - Blocked: None.
 
@@ -26,7 +27,7 @@ Run `uv run streamlit run src/pii_redactor/ui_app.py` (or open `docs/viva_presen
 
 ## Files touched last session
 - `scripts/select_viva_images.py`, `tests/test_viva_selector.py`, `src/pii_redactor/ui_app.py`
-- `docs/viva_presentation.html`, `docs/viva_guide.html`, `docs/VIVA_QUESTIONS_AND_ANSWERS.md`, `docs/PRESENTATION_SCRIPT.md`, `docs/PROJECT_COMPLETE_GUIDE.md`, `README.md`
+- `docs/viva_presentation.html`, `docs/viva_guide.html`, `docs/VIVA_QUESTIONS_AND_ANSWERS.md`, `docs/PRESENTATION_SCRIPT.md`, `docs/COMPUTER_VISION_VIVA_STUDY_GUIDE.md`, `docs/PROJECT_COMPLETE_GUIDE.md`, `README.md`
 - `ai/HANDOVER.md`, `ai/DIFFS.md`, `ai/DECISIONS.md`
 - Gitignored runtime outputs: `training/yolo/images/` (6 kept), `training/yolo/images_archive/` (1,113 moved), `training/yolo/viva_preview/`, `training/yolo/viva_selection_report.json`
 
